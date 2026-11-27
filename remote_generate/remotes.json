@@ -1,0 +1,71 @@
+{
+  "local": {
+    "type": "local",
+    "root": "C:/Users/kirby/Programs/DigitalCurling/NewSL",
+    "log_path": "C:/Users/kirby/Programs/DigitalCurling/NewSL/LearnLog/jiritsu-vs-silicon",
+    "workers": 4,
+    "enabled": true,
+    "use_gpu": true,
+    "inference_batch_size": 256
+  },
+  "remote-01": {
+    "type": "ssh",
+    "host": "remote-01",
+    "root": "C:/Users/itolab/DigitalCurling/NewSL",
+    "log_path": "C:/Users/itolab/DigitalCurling/NewSL/LearnLog/jiritsu-vs-silicon",
+    "workers": 4,
+    "enabled": true,
+    "use_gpu": true,
+    "inference_batch_size": 256
+  },
+  "remote-02": {
+    "type": "ssh",
+    "host": "remote-02",
+    "root": "C:/Users/gt280/DigitalCurling/NewSL",
+    "log_path": "D:/jiritsu-vs-silicon",
+    "workers": 2,
+    "enabled": true,
+    "use_gpu": true,
+    "inference_batch_size": 128
+  },
+  "remote-03": {
+    "type": "ssh",
+    "host": "remote-03",
+    "root": "C:/Users/itolab/NewSL",
+    "log_path": "C:/Users/itolab/NewSL/LearnLog/jiritsu-vs-silicon",
+    "workers": 1,
+    "enabled": true,
+    "use_gpu": false,
+    "inference_batch_size": 8
+  },
+  "remote-04": {
+    "type": "ssh",
+    "host": "remote-04",
+    "root": "C:/Users/itolab/NewSL",
+    "log_path": "C:/Users/itolab/NewSL/LearnLog/jiritsu-vs-silicon",
+    "workers": 1,
+    "enabled": true,
+    "use_gpu": false,
+    "inference_batch_size": 8
+  },
+  "remote-05": {
+    "type": "ssh",
+    "host": "remote-05",
+    "root": "C:/Users/taki/NewSL",
+    "log_path": "C:/Users/taki/NewSL/LearnLog/jiritsu-vs-silicon",
+    "workers": 1,
+    "enabled": true,
+    "use_gpu": false,
+    "inference_batch_size": 8
+  },
+  "remote-06": {
+    "type": "ssh",
+    "host": "remote-06",
+    "root": "C:/Users/kirby/DigitalCurling/NewSL",
+    "log_path": "D:/jiritsu-vs-silicon",
+    "workers": 1,
+    "enabled": true,
+    "use_gpu": false,
+    "inference_batch_size": 8
+  }
+}
