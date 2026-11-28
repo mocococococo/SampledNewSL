@@ -14,4 +14,4 @@ __pycache__/
 /remote
 /experiment/data
 /experiment/plots
-/visualize/data
+remote_generate_continuous/remotes.json
