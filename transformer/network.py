@@ -120,7 +120,7 @@ class TransformerNetwork(nn.Module):
             else None
         )
 
-        # CNN の common block 群に相当する Transformer trunk。
+        # Transformer trunk。
         encoder_layer = nn.TransformerEncoderLayer(
             d_model=config.d_model,
             nhead=config.nhead,

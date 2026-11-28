@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
-from typing import List, Tuple
+from typing import Dict, List, NoReturn, Tuple
 
+import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
@@ -16,9 +18,7 @@ from transformer.params import (
     GAME_FEAT_DIM,
     MAX_STONES,
     STONE_FEAT_DIM,
-    TRANSFORMER_VY_MODE,
-    TransformerVyMode,
-    get_transformer_action_dim,
+    TRANSFORMER_ACTION_DIM,
 )
 
 
@@ -26,7 +26,7 @@ TransformerDataSet = Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.nd
 
 
 def load_supervised_data_set(path: str | Path) -> TransformerDataSet:
-    """CNN版と同じクラス番号教師のデータセットを読み込む。
+    """クラス番号教師のデータセットを読み込む。
 
     Args:
         path (str | Path): データセットのファイルパス。
@@ -206,7 +206,6 @@ def split_train_test_set(
 def load_transformer_network(
     model_file_path: str | Path,
     use_gpu: bool,
-    action_type: TransformerVyMode = TRANSFORMER_VY_MODE,
 ) -> TransformerNetwork:
     """学習済み TransformerNetwork を読み込んで返す。"""
 
@@ -216,7 +215,7 @@ def load_transformer_network(
         raise FileNotFoundError(f"model file not found: {model_path}")
 
     network = TransformerNetwork(
-        action_dim=get_transformer_action_dim(action_type),
+        action_dim=TRANSFORMER_ACTION_DIM,
     )
     state_dict = torch.load(model_path, map_location=device)
     network.load_state_dict(state_dict)
@@ -257,6 +256,93 @@ def save_loss_history(loss_history: dict[str, list[float]], path: str | Path) ->
     )
 
 
+def make_json(model_name: str) -> str:
+    data = {}
+    dir = os.path.join("record", f"{model_name}.json")
+    with open(dir, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=4)
+
+    print(f"Success to make {dir}.")
+
+    return dir
+
+
+def load_loss_history(file_path: str) -> Dict[str, List[float]]:
+    """テキストファイルから loss_history を読み込む関数。
+
+    Args:
+        file_path (str): 読み込み元のファイルパス。
+
+    Returns:
+        Dict[str, List[float]]: 読み込んだ損失値を含む辞書。
+    """
+    with open(file_path, 'r', encoding='utf-8') as f:
+        loss_history = json.load(f)
+    return loss_history
+
+
+def plot_loss_history(file_path: str) -> None:
+    """テキストファイルから loss_history を読み込み、学習結果をプロットする関数。
+
+    Args:
+        file_path (str): 読み込み元のファイルパス。
+    """
+    loss_history = load_loss_history(file_path)
+    print_learning_result(loss_history)
+
+
+def print_learning_result(loss_history: Dict[str, float]) -> NoReturn:
+    """学習結果を表示する。
+
+    Args:
+        epoch (int): 学習エポック数。
+        start_time (float): 学習開始時間。
+    """
+
+    epochs = range(1,len(loss_history["loss"]) + 1)
+    plt.figure(figsize=(8, 6))
+    plt.plot(epochs, loss_history["loss"], label='Loss', marker='o', linestyle='-')
+    plt.plot(epochs, loss_history["policy"], label='Policy Loss', marker='s', linestyle='--')
+    plt.plot(epochs, loss_history["value"], label='Value Loss', marker='*', linestyle=':')
+    plt.title('Training Loss Over Epochs', fontsize=16)
+    plt.xlabel('Epochs', fontsize=14)
+    plt.ylabel('Loss', fontsize=14)
+    plt.legend(fontsize=12)
+    plt.grid(True)
+    plt.xlim(left=0)
+    plt.ylim(bottom=0)
+    plt.show()
+
+
+def load_data_set(path: str) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """学習データセットを読み込む。
+
+    Args:
+        path (str): データセットのファイルパス。
+
+    Returns:
+        Tuple[np.ndarray, np.ndarray, np.ndarray]: 入力データ、Policy、Value。
+    """
+    data = np.load(path, mmap_mode="r")
+    perm = np.random.permutation(len(data["value"]))
+    return data["input"][perm], data["policy"][perm].astype(np.float32), \
+        data["value"][perm].astype(np.float32)
+
+
+def apply_softmax(logits: np.array) -> np.array:
+    """Softmax関数を適用する。
+
+    Args:
+        logits (np.array): Softmax関数の入力値。
+
+    Returns:
+        np.array: Softmax関数適用後の値。
+    """
+    shift_exp = np.exp(logits - np.max(logits))
+
+    return shift_exp / np.sum(shift_exp)
+
+
 __all__ = [
     "TransformerDataSet",
     "get_torch_device",
@@ -269,4 +355,10 @@ __all__ = [
     "save_model",
     "make_loss_history_path",
     "save_loss_history",
+    "make_json",
+    "load_loss_history",
+    "plot_loss_history",
+    "print_learning_result",
+    "load_data_set",
+    "apply_softmax",
 ]

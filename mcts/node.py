@@ -2,7 +2,7 @@
 from __future__ import annotations
 from typing import Dict, List, Optional, Iterable, Any
 
-from transformer.params import TransformerVyMode, get_transformer_action_dim
+from transformer.params import TRANSFORMER_ACTION_DIM
 from .state import State
 from .hybrid_policy import get_policy
 from .params import TOPK_INIT, TOPK_MAX, PW_C, PW_ALPHA
@@ -60,12 +60,10 @@ class Node:
         self,
         state: State,
         use_progressive_widening: bool = True,
-        action_type: TransformerVyMode = "default",
     ):
         self.state = state
         self.use_progressive_widening = use_progressive_widening
-        self.action_type = action_type
-        self.n_actions = get_transformer_action_dim(action_type)
+        self.n_actions = TRANSFORMER_ACTION_DIM
 
         self.N: int = 0
         self.actions: List[int] = list(range(self.n_actions))
@@ -109,7 +107,7 @@ class Node:
         if self.is_expanded():
             return
         # get_policy はグローバル関数としてどこかに定義されている前提（search.py想定）
-        policy = get_policy(self.state, action_type=self.action_type)
+        policy = get_policy(self.state)
         self.expand(policy)
 
     def expand(self, policy) -> None:
@@ -165,7 +163,6 @@ class Node:
 def get_node(
     state,
     use_progressive_widening: bool = True,
-    action_type: TransformerVyMode = "default",
 ) -> Node:
     """
     同一局面（state.key()が同じ）なら同じNodeを返す。
@@ -176,16 +173,10 @@ def get_node(
         n = Node(
             state,
             use_progressive_widening=use_progressive_widening,
-            action_type=action_type,
         )
         _NODE_TABLE[k] = n
     elif n.use_progressive_widening != use_progressive_widening:
         raise ValueError("Node for the same state was requested with conflicting Progressive Widening settings.")
-    elif n.action_type != action_type:
-        raise ValueError(
-            "同じ局面に異なる行動種類のNodeが要求されました: "
-            f"{n.action_type} != {action_type}"
-        )
     return n
 
 
@@ -208,13 +199,11 @@ def get_child_node(
         child = get_node(
             child_state,
             use_progressive_widening=parent.use_progressive_widening,
-            action_type=parent.action_type,
         )
     else:
         child = Node(
             child_state,
             use_progressive_widening=parent.use_progressive_widening,
-            action_type=parent.action_type,
         )
 
     action_children = parent.children.setdefault(action, [])

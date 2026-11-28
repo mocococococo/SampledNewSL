@@ -4,9 +4,8 @@ from pathlib import Path
 
 from dc3client import SocketClient
 from dc3client.models import StoneRotation
-from nn.utility import get_torch_device
 from transformer.network import TransformerNetwork
-from transformer.utility import load_transformer_network
+from transformer.utility import get_torch_device, load_transformer_network
 from common.translate_state import convert_scores_to_dict, convert_stones_to_list, \
     scores_to_scorediff_for_team0, convert_team_stoi
 
@@ -52,7 +51,6 @@ class RCLModelManager:
                     networks_by_shot[shot] = load_transformer_network(
                         model_path,
                         use_gpu=use_gpu,
-                        action_type="default",
                     )
                 except Exception as exc:
                     raise RuntimeError(
@@ -202,7 +200,6 @@ def main(**kwargs):
                 shot_index=shot,
                 hammer_team=hammer,
                 transformer_network=models_by_shot,
-                sl_model_is_cnn=False,
                 use_transformer=True,
                 transformer_target_end=(end,),
                 transformer_target_shot=tuple(range(16)),
@@ -216,7 +213,6 @@ def main(**kwargs):
                 debug=debug,
                 stats_log_path=None,
                 use_value=True,
-                action_type="default",
                 search_time_limit=2.6,
             )
             rotation = (

@@ -11,8 +11,11 @@ import numpy as np
 
 from common.translate_state import scores_to_scorediff_for_team0, convert_team_stoi
 from learning_param import BATCH_SIZE, DATA_SET_SIZE
-from nn.feature import generate_value_data
-from transformer.feature import generate_input_features, generate_target_data
+from transformer.feature import (
+    generate_input_features,
+    generate_target_data,
+    generate_value_data,
+)
 from transformer.params import TRANSFORMER_SUPERVISED_DATA_DIRECTORY
 
 

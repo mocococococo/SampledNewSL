@@ -3,12 +3,9 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Union
-from search_config import require_search_mode
 
 from common.translate_state import stones_listdict_to_xy16
-from nn.network.dual_net import DualNet
 from transformer.network import TransformerNetwork
-from transformer.params import TRANSFORMER_VY_MODE, TransformerVyMode
 
 from mcts.hybrid_policy import (
     get_policy_and_value, get_value_probs, get_value_probs_batch,
@@ -58,7 +55,6 @@ def shot_search(
     stats_log_path: Optional[str] = None,
     is_create_data: bool = False,
     use_value: bool = True,
-    action_type: TransformerVyMode = TRANSFORMER_VY_MODE,
     inference_batch_size: int = DEFAULT_SHOT_INFERENCE_BATCH_SIZE,
     search_time_limit: Optional[float] = DEFAULT_SHOT_TIME_LIMIT_SEC,
     initial_candidates: int = DEFAULT_SHOT_INITIAL_CANDIDATES,
@@ -72,7 +68,6 @@ def shot_search(
       対戦と教師データ生成の両方に適用する。
       1は逐次推論。2以上では浮動小数点の丸め差が生じる可能性がある。
     """
-    require_search_mode("shot", action_type)
     if not isinstance(max_simulations, int) or isinstance(max_simulations, bool) or max_simulations < 1:
         raise ValueError("max_simulations must be a positive integer")
     if not isinstance(inference_batch_size, int) or inference_batch_size < 1:
@@ -101,13 +96,11 @@ def shot_search(
     )
 
     dbg = Debugger(debug, every=debug_every)
-    decode_search_action = lambda a: decode_action(a, action_type=action_type)
     dbg.log(f"[SHOT] start end={root_state.end} shot_index={root_state.shot_index} hammer={root_state.hammer_team} shot_team={root_state.to_move()}, score_diff={root_state.score_diff}")
     dbg.log("[SHOT] " + summarize_stones(root_state.stones))
 
     root = Node(
         root_state,
-        action_type=action_type,
         initial_candidates=initial_candidates,
     )
     root.set_shot_budget(max_simulations)
@@ -117,7 +110,7 @@ def shot_search(
 
     if dbg.enabled and root.P is not None:
         dbg.log("[SHOT] " + policy_stats(root.P))
-        dbg.log("[SHOT] root policy topk: " + format_topk_policy(root.P, debug_topk, decode_search_action))
+        dbg.log("[SHOT] root policy topk: " + format_topk_policy(root.P, debug_topk, decode_action))
         dbg.log("[SHOT] root " + root.round_info())
 
     start_time = time.perf_counter()
@@ -142,12 +135,12 @@ def shot_search(
                 root.halve_actions_if_needed()
                 actions = root.select_action_batch(min(inference_batch_size, max_simulations - sims))
                 # 逐次実行と同じ順番で乱数を消費し、各候補を1回だけ評価する。
-                leaves = [simulator_step(root_state, a, action_type=action_type) for a in actions]
+                leaves = [simulator_step(root_state, a) for a in actions]
                 nonterminal_indices = [i for i, leaf in enumerate(leaves) if not is_end_terminal(leaf)]
                 dbg.toc("selection")
                 dbg.tic("batch_inference")
                 predictions = get_value_probs_batch(
-                    [leaves[i] for i in nonterminal_indices], action_type=action_type,
+                    [leaves[i] for i in nonterminal_indices],
                 )
                 dbg.toc("batch_inference")
                 dbg.tic("selection")
@@ -166,7 +159,7 @@ def shot_search(
                 node.halve_actions_if_needed()
                 a = node.select_action()
                 path.append((node, a))
-                state = simulator_step(state, a, action_type=action_type)     # 1投進める
+                state = simulator_step(state, a)     # 1投進める
                 if not value_only_leaf:
                     node = node.child_for(a, state)
                 select_depth += 1
@@ -182,9 +175,9 @@ def shot_search(
                     assert batch_value_probs is not None
                     value_probs = batch_value_probs
                 else:
-                    value_probs = get_value_probs(state, action_type=action_type)
+                    value_probs = get_value_probs(state)
             else:
-                pi, value_probs = get_policy_and_value(state, action_type=action_type)
+                pi, value_probs = get_policy_and_value(state)
             v_to_move = (
                 value_probs_to_winvalue(state, value_probs)
                 if use_value
@@ -201,7 +194,7 @@ def shot_search(
         # 3) Evaluation
         dbg.tic("evaluation")
         if is_end_terminal(state) or not use_value:
-            v = rollout_to_end_score(state, action_type=action_type)  # state の手番視点で返す
+            v = rollout_to_end_score(state)  # state の手番視点で返す
         else:
             assert v_to_move is not None
             v = -float(v_to_move)  # v_to_move は leaf の手番視点なので、直前手番の視点へ反転する
@@ -230,7 +223,7 @@ def shot_search(
             dbg.log(f"[SHOT] sim={sims} depth={select_depth} leaf_shot={state.shot_index} leaf_terminal={is_end_terminal(state)} v={v:.4g}")
             if pi is not None:
                 dbg.log("[SHOT] leaf " + policy_stats(pi))
-                dbg.log("[SHOT] leaf policy topk: " + format_topk_policy(pi, debug_topk, decode_search_action))
+                dbg.log("[SHOT] leaf policy topk: " + format_topk_policy(pi, debug_topk, decode_action))
             dbg.log("[SHOT] root " + root.round_info())
 
         sims += 1
@@ -259,13 +252,13 @@ def shot_search(
         best_actions,
         key=lambda a: (root.Q[a], root.Nsa[a], root.P[a]),
     )
-    best_action = decode_action(best_action_id, action_type=action_type)
+    best_action = decode_action(best_action_id)
 
     if dbg.enabled:
         dbg.log(f"[SHOT] done sims={sims} elapsed={time.perf_counter()-start_time:.3f}s ({(sims/(time.perf_counter()-start_time+1e-12)):.3f} sims/s)")
         dbg.log("[SHOT] timing: " + dbg.summary())
         if root.P is not None and root.Q is not None and root.Nsa is not None:
-            dbg.log("[SHOT] root topk: " + format_topk_root_shot(root, debug_topk, decode_search_action))
+            dbg.log("[SHOT] root topk: " + format_topk_root_shot(root, debug_topk, decode_action))
         dbg.log(f"[SHOT] best a={best_action_id} -> {best_action}")
 
     # シミュレーション回数と、シミュレーション時間を表示する
@@ -307,14 +300,13 @@ def shot_search(
 
 
 def set_root_state(
-    network: Optional[Union[DualNet, TransformerNetwork]],
+    network: Optional[TransformerNetwork],
     stones: List[Optional[Dict]],
     score_diff: int,
     end: int,
     shot_index: int,
     hammer_team: int,
     transformer_network: Optional[Union[TransformerNetwork, Dict[int, TransformerNetwork]]] = None,
-    sl_model_is_cnn: bool = True,
     debug: bool = False,
     use_transformer: bool = False,
     transformer_target_end: Tuple[int, ...] = (9, 10),
@@ -322,7 +314,7 @@ def set_root_state(
 ) -> State:
     """
     プレイヤーがSHOT前に最初に呼ぶ想定。
-    - network: dual_net（policy/value用）
+    - network: TransformerNetwork（policy/value用）
     - stones: list[(x,y)|None] 16要素
     - score_diff: team0 から見た得点差
     - end: 現在のエンド数
@@ -342,7 +334,6 @@ def set_root_state(
     set_policy_context(
         sl_model=network,
         score_diff=score_diff,
-        sl_model_is_cnn=sl_model_is_cnn,
         search_based_model=transformer_network,
         use_search_based_model=use_transformer,
         transformer_target_end=transformer_target_end,

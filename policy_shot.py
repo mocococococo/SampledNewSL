@@ -1,22 +1,9 @@
-import torch
-import numpy as np
 from typing import Tuple
 
-from nn.network.dual_net import DualNet
 from dc3client.models import StoneRotation
-from board.constant import BOARD_SIZE_X, BOARD_SIZE_Y, PLANES_SIZE, \
-                            VX_MIN, VX_MAX, VY_MIN, VY_MAX, \
+from board.constant import VX_MIN, VX_MAX, VY_MIN, VY_MAX, \
                             VX_SIZE, VY_SIZE, VY_SHEET_MAX, \
                             VY_SHEET_SIZE, VY_EXTRA_SIZE
-
-def generate_move_from_policy(network: DualNet, input, shot_index: int) -> Tuple[float, float, StoneRotation]:
-    input_data = torch.tensor(input.reshape(1, PLANES_SIZE, BOARD_SIZE_Y, BOARD_SIZE_X)).to(network.device)
-    policy, value = network.forward_with_softmax2(input_data)
-    policy = policy.reshape(VX_SIZE * VY_SIZE * 2).cpu()
-    
-    selected_index = np.argmax(policy)
-
-    return index_to_shot(selected_index)
 
 def index_to_shot(index) -> Tuple[float, float, StoneRotation]:
     """

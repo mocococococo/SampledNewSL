@@ -4,9 +4,7 @@ from pathlib import Path
 from typing import List, Tuple, Optional, Dict, Union
 
 from common.translate_state import stones_listdict_to_xy16, scores_dict_to_list
-from nn.network.dual_net import DualNet
 from transformer.network import TransformerNetwork
-from transformer.params import TransformerVyMode
 from .node import Node, get_node, get_child_node, argmax_over_actions, clear_node_table, node_table_size, peek_node, count_reachable_nodes, reset_tt_stats, get_tt_stats
 from .state import State, is_end_terminal, score_diff_from_scores
 from .simulate import simulator_step, decode_action
@@ -69,7 +67,6 @@ def mcts_search(
     use_transposition_table: bool = True,
     measure_tt_stats: bool = True,
     return_stats: bool = False,
-    action_type: TransformerVyMode = "default",
     search_time_limit: Optional[float] = DEFAULT_TIME_LIMIT_SEC,
 ) -> Union[SearchAction, SearchDataResult]:
     """
@@ -84,8 +81,6 @@ def mcts_search(
         reset_tt_stats()
     reset_policy_selection_log()
 
-    def decode_search_action(action: int) -> SearchAction:
-        return decode_action(action, action_type=action_type)
     
     if search_time_limit is not None:
         if not (0 < search_time_limit < float("inf")):
@@ -112,13 +107,11 @@ def mcts_search(
         root: Node = get_node(
             root_state,
             use_progressive_widening=use_progressive_widening,
-            action_type=action_type,
         )
     else:
         root = Node(
             root_state,
             use_progressive_widening=use_progressive_widening,
-            action_type=action_type,
         )
     dbg.tic("root_expand")
     root.expand_if_needed()  # P(s,a) を入れる
@@ -132,7 +125,7 @@ def mcts_search(
         dbg.log("[PUCT] " + policy_stats(root.P))
         dbg.log(
             "[PUCT] root policy topk: "
-            + format_topk_policy(root.P, debug_topk, decode_search_action)
+            + format_topk_policy(root.P, debug_topk, decode_action)
         )
 
     
@@ -164,7 +157,6 @@ def mcts_search(
             state = simulator_step(
                 state,
                 a,
-                action_type=action_type,
             )  # 1投進める
             node = get_child_node(
                 node,
@@ -182,7 +174,6 @@ def mcts_search(
         if not is_end_terminal(state):
             pi, value_probs = get_policy_and_value(
                 state,
-                action_type=action_type,
             )
             v_to_move = (
                 _value_probs_to_winvalue(state, value_probs)
@@ -202,7 +193,6 @@ def mcts_search(
         if is_end_terminal(state) or not use_value:
             v = rollout_to_end_score(
                 state,
-                action_type=action_type,
             )  # 「stateの手番視点」で返すのが楽
         else:
             assert v_to_move is not None
@@ -230,7 +220,7 @@ def mcts_search(
                 dbg.log("[PUCT] leaf " + policy_stats(pi))
                 dbg.log(
                     "[PUCT] leaf policy topk: "
-                    + format_topk_policy(pi, debug_topk, decode_search_action)
+                    + format_topk_policy(pi, debug_topk, decode_action)
                 )
             
         sims += 1
@@ -251,7 +241,7 @@ def mcts_search(
             expanded_children += 1
             
     best_action_id = argmax_over_actions(root.actions, key=lambda a: root.Nsa[a])
-    best_action = decode_search_action(best_action_id)
+    best_action = decode_action(best_action_id)
     
     if dbg.enabled:
         dbg.log(f"[PUCT] done sims={sims} elapsed={time.perf_counter()-start_time:.3f}s ({(sims/(time.perf_counter()-start_time+1e-12)):.3f} sims/s)")
@@ -262,7 +252,7 @@ def mcts_search(
                 + format_topk_root_visits(
                     root,
                     debug_topk,
-                    decode_search_action,
+                    decode_action,
                 )
             )
         dbg.log(f"[PUCT] best a={best_action_id} -> {best_action}")
@@ -335,7 +325,7 @@ def mcts_search(
     return best_action
 
 def set_root_state(
-    sl_model: Union[DualNet, TransformerNetwork],
+    sl_model: TransformerNetwork,
     stones: List[Optional[Dict]],
     score_diff: int,
     end: int,
@@ -344,7 +334,6 @@ def set_root_state(
     debug: bool = False,
     transformer_target_end: Tuple[int, ...] = (9, 10),  # transformerのターゲットとするエンド（複数指定可）
     transformer_target_shot: Tuple[int, ...] = (15,),  # transformerのターゲットとするショット（複数指定可）
-    sl_model_is_cnn: bool = True,
     search_based_model: Optional[Union[TransformerNetwork, Dict[int, TransformerNetwork]]] = None,
     use_search_based_model: bool = False,
 ) -> State:
@@ -371,7 +360,6 @@ def set_root_state(
     set_policy_context(
         sl_model=sl_model,
         score_diff=score_diff,
-        sl_model_is_cnn=sl_model_is_cnn,
         search_based_model=search_based_model,
         use_search_based_model=use_search_based_model,
         transformer_target_end=transformer_target_end,

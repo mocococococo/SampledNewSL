@@ -8,71 +8,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from typing import Literal
-from search_config import ACTIVE_SEARCH_SETTINGS
 
-from board.constant import (
-    TRANSFORMER_HIGH_RESOLUTION_VY_EXTRA_SIZE,
-    TRANSFORMER_HIGH_RESOLUTION_VY_SHEET_SIZE,
-    TRANSFORMER_HIGH_RESOLUTION_VY_SIZE,
-    VX_SIZE,
-    VY_EXTRA_SIZE,
-    VY_SHEET_SIZE,
-    VY_SIZE,
-)
+from board.constant import VX_SIZE, VY_SIZE
 
 
 ActivationName = Literal["relu", "gelu"]
-TransformerVyMode = Literal["default", "high_resolution"]
 
 
-# 行動構成は search_config.py の探索方式と一緒に切り替える。
-TRANSFORMER_VY_MODE: TransformerVyMode = ACTIVE_SEARCH_SETTINGS.action_type
-
-
-def get_transformer_vy_sizes(
-    vy_mode: TransformerVyMode,
-) -> tuple[int, int, int]:
-    """Y方向の分割構成から通常域、高速域、合計の分割数を取得する。"""
-
-    if vy_mode == "default":
-        return VY_SHEET_SIZE, VY_EXTRA_SIZE, VY_SIZE
-    if vy_mode == "high_resolution":
-        return (
-            TRANSFORMER_HIGH_RESOLUTION_VY_SHEET_SIZE,
-            TRANSFORMER_HIGH_RESOLUTION_VY_EXTRA_SIZE,
-            TRANSFORMER_HIGH_RESOLUTION_VY_SIZE,
-        )
-    raise ValueError(f"未対応のTransformer Y分割構成です: {vy_mode}")
-
-
-def get_transformer_action_dim(vy_mode: TransformerVyMode) -> int:
-    """Y方向の分割構成から行動数を取得する。"""
-
-    _, _, vy_size = get_transformer_vy_sizes(vy_mode)
-    return 2 * VX_SIZE * vy_size
-
-
-(
-    TRANSFORMER_VY_SHEET_SIZE,
-    TRANSFORMER_VY_EXTRA_SIZE,
-    TRANSFORMER_VY_SIZE,
-) = get_transformer_vy_sizes(TRANSFORMER_VY_MODE)
-TRANSFORMER_ACTION_DIM = get_transformer_action_dim(TRANSFORMER_VY_MODE)
-if TRANSFORMER_ACTION_DIM != ACTIVE_SEARCH_SETTINGS.action_count:
-    raise ValueError("Action dimensions in board/constant.py disagree with search_config.py")
-
-if TRANSFORMER_VY_MODE == "default":
-    TRANSFORMER_SUPERVISED_DATA_DIRECTORY = "supervised"
-    TRANSFORMER_MODEL_NAME_SUFFIX = ""
-elif TRANSFORMER_VY_MODE == "high_resolution":
-    TRANSFORMER_SUPERVISED_DATA_DIRECTORY = (
-        f"supervised_vy{TRANSFORMER_VY_SIZE}"
-    )
-    TRANSFORMER_MODEL_NAME_SUFFIX = f"-vy{TRANSFORMER_VY_SIZE}"
-else:
-    raise ValueError(
-        f"未対応のTransformer Y分割構成です: {TRANSFORMER_VY_MODE}"
-    )
+TRANSFORMER_ACTION_DIM = 2 * VX_SIZE * VY_SIZE
+TRANSFORMER_SUPERVISED_DATA_DIRECTORY = "supervised"
 
 
 MAX_STONES = 16
@@ -122,16 +66,8 @@ def make_transformer_config(**overrides: object) -> TransformerNetworkConfig:
 
 __all__ = [
     "ActivationName",
-    "TransformerVyMode",
-    "TRANSFORMER_VY_MODE",
-    "TRANSFORMER_VY_SHEET_SIZE",
-    "TRANSFORMER_VY_EXTRA_SIZE",
-    "TRANSFORMER_VY_SIZE",
     "TRANSFORMER_ACTION_DIM",
     "TRANSFORMER_SUPERVISED_DATA_DIRECTORY",
-    "TRANSFORMER_MODEL_NAME_SUFFIX",
-    "get_transformer_vy_sizes",
-    "get_transformer_action_dim",
     "MAX_STONES",
     "STONE_FEAT_DIM",
     "GAME_FEAT_DIM",

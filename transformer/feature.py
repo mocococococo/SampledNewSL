@@ -1,17 +1,16 @@
-"""Transformer 用の入力特徴量生成。
+"""Transformer 用の入力特徴量・教師ラベル生成。
 
-CNN 版 `nn/feature.py::generate_input_planes()` と同じ raw state を受け取り、
+raw state を受け取り、
 Transformer 版 network に渡すための単一局面特徴を返す。
 """
 
 from __future__ import annotations
 
 import math
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
-from nn.feature import generate_target_data as generate_cnn_target_data
 from board.constant import (
     STONE_RADIUS,
     X_MAX,
@@ -20,6 +19,14 @@ from board.constant import (
     Y_MIN,
     Y_TEE,
     R_HOUSE,
+    VX_MIN,
+    VX_MAX,
+    VX_SIZE,
+    VY_MIN,
+    VY_MAX,
+    VY_SHEET_MAX,
+    VY_EXTRA_SIZE,
+    VY_SHEET_SIZE,
 )
 from transformer.params import (
     END_NORM_MAX,
@@ -28,8 +35,6 @@ from transformer.params import (
     SCORE_DIFF_CLIP,
     SHOT_NORM_MAX,
     STONE_FEAT_DIM,
-    TRANSFORMER_VY_EXTRA_SIZE,
-    TRANSFORMER_VY_SHEET_SIZE,
 )
 
 
@@ -38,7 +43,7 @@ def _clamp(value: float, lower: float, upper: float) -> float:
 
 
 def _shot_team(shot: int, hammer: int) -> int:
-    """CNN 版と同じ規則で、現在投げるチームを求める。"""
+    """現在投げるチームを求める。"""
 
     if hammer not in (0, 1):
         raise ValueError(f"hammer must be 0 or 1, got {hammer}")
@@ -52,7 +57,7 @@ def _stone_team(stone_index: int) -> int:
 
 
 def _stone_position(stone: dict) -> Tuple[float, float]:
-    """CNN 版と同じ stone['position']['x/y'] 形式から座標を取り出す。"""
+    """stone['position']['x/y'] 形式から座標を取り出す。"""
 
     position = stone["position"]
     return float(position["x"]), float(position["y"])
@@ -165,20 +170,92 @@ def generate_input_features(
     return stones_feature, game_feature, stone_mask
 
 
-def generate_target_data(selected_move: dict) -> np.ndarray:
-    """選択中のY分割構成でPolicyの教師データを生成する。"""
+def discretization_velocity(
+    vx: float,
+    vy: float,
+    vy_sheet_size: int = VY_SHEET_SIZE,
+    vy_extra_size: int = VY_EXTRA_SIZE,
+) -> int:
+    """
+    連続速度 (vx,vy) を VX_SIZE × (vy_sheet_size + vy_extra_size) 個のセルに割り当て、セルの1次元indexを返す
+    x 軸は VX_MIN から VX_MAXで均等に分割
+    y 軸は VY_MIN から VY_SHEET_MAX まで均等に vy_sheet_size 分割し、VY_SHEET_MAX から VY_MAX までは別途均等に vy_extra_size 分割する
+    """
+    vy_size = vy_sheet_size + vy_extra_size
 
-    return generate_cnn_target_data(
-        selected_move,
-        TRANSFORMER_VY_SHEET_SIZE,
-        TRANSFORMER_VY_EXTRA_SIZE,
+    # セル幅
+    dvx = (VX_MAX - VX_MIN) / VX_SIZE
+    dvy = (VY_SHEET_MAX - VY_MIN) / vy_sheet_size
+    dvy_extra = (VY_MAX - VY_SHEET_MAX) / vy_extra_size
+
+    # clamp（境界ちょうども最後のセルに入れたいので VX_MAX/VY_MAX を少し内側扱い）
+    vx = max(VX_MIN, min(vx, VX_MAX))
+    vy = max(VY_MIN, min(vy, VY_MAX))
+
+    # どのセルか（floor）
+    vxi = int((vx - VX_MIN) / dvx)
+    if vy <= VY_SHEET_MAX:
+        vyi = int((vy - VY_MIN) / dvy)
+    else:
+        vyi = vy_sheet_size + int((vy - VY_SHEET_MAX) / dvy_extra)
+
+    # x==VX_MAX 等で vxi==VX_SIZE になり得るので丸める
+    vxi = max(0, min(vxi, VX_SIZE - 1))
+    vyi = max(0, min(vyi, vy_size - 1))
+
+    return vyi * VX_SIZE + vxi
+
+# Policy の正解データを作成する
+def generate_target_data(
+    selected_move: dict,
+    vy_sheet_size: int = VY_SHEET_SIZE,
+    vy_extra_size: int = VY_EXTRA_SIZE,
+) ->np.ndarray:
+    vy_size = vy_sheet_size + vy_extra_size
+    policy_plane = np.zeros(shape=(2, VX_SIZE * vy_size))
+    vx = selected_move['velocity']['x']
+    vy = selected_move['velocity']['y']
+    vindex = discretization_velocity(
+        vx,
+        vy,
+        vy_sheet_size,
+        vy_extra_size,
     )
+    if selected_move['rotation'] == "cw":
+        policy_plane[0][vindex] = 1
+    else:
+        policy_plane[1][vindex] = 1
+
+    return np.argmax(policy_plane.reshape((VX_SIZE * vy_size) * 2).astype(np.int64))
+
+
+def generate_value_data(scores: Dict[str, List[Optional[int]]], end: int, shot_team: int) -> int:
+    """
+    ニューラルネットワークのValue出力の正解データを作成する
+    入力:
+        scores: 各エンドの得点が格納された辞書型データ
+        end: その局面のエンド数
+        shot_team: ショットを打つチームの番号 (0 or 1)
+    出力:
+        diff: ショットを打つチームにとっての得点差 (0 ~ 16, 8が引き分け)
+    """
+
+    # team0 にとっての実際の得点を計算
+    diff = 8 + scores['team0'][end] - scores['team1'][end]
+
+    # ショットを打つチームが team1 の場合、得点差を反転
+    if shot_team == 1:
+        diff = 16 - diff
+
+    return diff
 
 
 __all__ = [
     "MAX_STONES",
     "STONE_FEAT_DIM",
     "GAME_FEAT_DIM",
+    "discretization_velocity",
     "generate_input_features",
     "generate_target_data",
+    "generate_value_data",
 ]

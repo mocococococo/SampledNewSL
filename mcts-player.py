@@ -4,8 +4,6 @@ from pathlib import Path
 
 from dc3client import SocketClient
 from dc3client.models import StoneRotation
-from nn.utility import get_torch_device, load_network
-from transformer.params import TRANSFORMER_VY_MODE
 from transformer.utility import load_transformer_network
 from common.translate_state import convert_scores_to_dict, convert_stones_to_list, \
     scores_to_scorediff_for_team0, convert_team_stoi
@@ -38,7 +36,6 @@ def _load_transformer_networks_by_shot(
     transformer_models_by_shot: dict[int, str],
     transformer_target_shot: tuple[int, ...],
     use_gpu: bool,
-    action_type,
 ):
     networks_by_shot = {}
     for shot in sorted(set(int(shot) for shot in transformer_target_shot)):
@@ -52,7 +49,6 @@ def _load_transformer_networks_by_shot(
         networks_by_shot[shot] = load_transformer_network(
             model_path,
             use_gpu=use_gpu,
-            action_type=action_type,
         )
     return networks_by_shot
 
@@ -72,8 +68,7 @@ def resolve_stats_log_path(stats_log_path):
 @click.command()
 @click.option('--host', type=str, default="localhost", help='Host name (default: localhost)')
 @click.option('--port', type=int, default=10000, help='Port number (default: 10000)')
-@click.option('--sl_model', type=str, default="Default.bin", help='教師あり学習モデル名 (default: Default.bin)')
-@click.option('--sl_model_is_cnn', type=bool, default=True, help='教師あり学習モデルがCNNかどうか (default: True)')
+@click.option('--sl_model', type=str, default="transformer-supervised-model-AdamW.bin", help='教師あり学習モデル名 (default: transformer-supervised-model-AdamW.bin)')
 @click.option('--transformer_model', type=str, default=None, help='Single Transformer model name used as fallback')
 @click.option('--transformer_model_4', type=str, default=DEFAULT_TRANSFORMER_MODELS_BY_SHOT[4], help='Transformer model name for shot 4')
 @click.option('--transformer_model_5', type=str, default=DEFAULT_TRANSFORMER_MODELS_BY_SHOT[5], help='Transformer model name for shot 5')
@@ -136,7 +131,6 @@ def main(**kwargs):
         14: kwargs['transformer_model_14'],
         15: kwargs['transformer_model_15'],
     }
-    sl_model_is_cnn = kwargs['sl_model_is_cnn']
     use_gpu = kwargs['use_gpu']
     cli_name = kwargs['name']
     debug = kwargs['debug']
@@ -173,17 +167,10 @@ def main(**kwargs):
     dc_message = cli.convert_dc(dc)
     is_ready = cli.get_is_ready()
 
-    action_type = "default" if sl_model_is_cnn else TRANSFORMER_VY_MODE
-    if sl_model_is_cnn:
-        device = get_torch_device(use_gpu=use_gpu)
-        sl_model = load_network(sl_model_path, use_gpu=use_gpu)
-        sl_model.to(device)
-    else:
-        sl_model = load_transformer_network(
-            sl_model_path,
-            use_gpu=use_gpu,
-            action_type=action_type,
-        )
+    sl_model = load_transformer_network(
+        sl_model_path,
+        use_gpu=use_gpu,
+    )
 
     search_based_model = None
     if use_search_based_model:
@@ -192,7 +179,6 @@ def main(**kwargs):
             transformer_models_by_shot,
             transformer_target_shot,
             use_gpu,
-            action_type,
         )
         
     is_ready_message = cli.convert_is_ready(is_ready)
@@ -251,7 +237,6 @@ def main(**kwargs):
                 shot_index=shot,
                 hammer_team=hammer,
                 debug=debug,
-                sl_model_is_cnn=sl_model_is_cnn,
                 search_based_model=search_based_model,
                 use_search_based_model=use_search_based_model,
                 transformer_target_end=transformer_target_end,
@@ -264,7 +249,6 @@ def main(**kwargs):
                 use_progressive_widening=use_progressive_widening,
                 use_transposition_table=use_transposition_table,
                 measure_tt_stats=measure_tt_stats,
-                action_type=action_type,
             )
             spin = StoneRotation.clockwise if spin == 0 else StoneRotation.counterclockwise
 

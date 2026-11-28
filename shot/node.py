@@ -2,11 +2,10 @@ from __future__ import annotations
 
 import math
 from typing import Dict, Iterable, Iterator, List, Optional
-from search_config import require_search_mode
 
 from mcts.hybrid_policy import get_policy
 from mcts.state import State
-from transformer.params import TRANSFORMER_VY_MODE, TransformerVyMode, get_transformer_action_dim
+from transformer.params import TRANSFORMER_ACTION_DIM
 
 from .params import (
     DEFAULT_SHOT_INITIAL_CANDIDATES,
@@ -51,14 +50,11 @@ class Node:
     def __init__(
         self,
         state: State,
-        action_type: TransformerVyMode = TRANSFORMER_VY_MODE,
         initial_candidates: int = DEFAULT_SHOT_INITIAL_CANDIDATES,
     ):
-        require_search_mode("shot", action_type)
         self.state = state
         self.key = state.key()
-        self.action_type = action_type
-        self.n_actions = get_transformer_action_dim(action_type)
+        self.n_actions = TRANSFORMER_ACTION_DIM
         self.initial_candidates = initial_candidates
 
         self.N: int = 0
@@ -98,7 +94,7 @@ class Node:
             if child.key == state_key:
                 return child
 
-        child = Node(state, action_type=self.action_type)
+        child = Node(state)
         action_children.append(child)
         return child
 
@@ -120,7 +116,7 @@ class Node:
         """
         if self.is_expanded():
             return
-        pi = get_policy(self.state, action_type=self.action_type)
+        pi = get_policy(self.state)
         self.expand(pi)
 
     def expand(self, pi) -> None:

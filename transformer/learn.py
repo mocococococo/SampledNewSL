@@ -9,7 +9,6 @@ from pathlib import Path
 
 import torch
 
-from nn.loss import calculate_sl_policy_loss, calculate_value_loss
 from learning_param import (
     BATCH_SIZE,
     EPOCHS,
@@ -26,7 +25,11 @@ from learning_param import (
     ADAM_BETA2,
     ADAM_EPS,
 )
-from transformer.loss import calculate_kld_loss
+from transformer.loss import (
+    calculate_kld_loss,
+    calculate_sl_policy_loss,
+    calculate_value_loss,
+)
 from transformer.network import TransformerNetwork
 from transformer.params import TRANSFORMER_SUPERVISED_DATA_DIRECTORY
 from transformer.utility import (
@@ -366,7 +369,7 @@ def train_supervised(
     model_name: str = "transformer-supervised-model",
     use_gpu: bool = True,
 ) -> None:
-    """CNN版と同じ教師信号でTransformerNetworkを学習する。"""
+    """クラス番号の教師信号でTransformerNetworkを学習する。"""
     torch.set_grad_enabled(True)
     program_dir = Path(program_dir)
     loss_history_path = make_loss_history_path(program_dir, model_name)

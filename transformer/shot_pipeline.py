@@ -13,8 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from learning_param import BATCH_SIZE, EPOCHS
-from shot.params import DEFAULT_SHOT_INFERENCE_BATCH_SIZE
-from search_config import ACTIVE_SEARCH_SETTINGS, require_search_mode
+from shot.params import DEFAULT_SHOT_INFERENCE_BATCH_SIZE, DEFAULT_SHOT_MAX_SIMULATIONS
 
 
 def positions(start_end=9, start_shot=15, stop_end=0, stop_shot=0):
@@ -28,7 +27,7 @@ def positions(start_end=9, start_shot=15, stop_end=0, stop_shot=0):
 
 
 def model_name(end, shot):
-    return f"{ACTIVE_SEARCH_SETTINGS.mode}-end{end}-shot{shot}"
+    return f"shot-end{end}-shot{shot}"
 
 
 def model_path(program_dir, end, shot):
@@ -40,8 +39,7 @@ def data_dir(program_dir, end, shot):
 
 
 def generation_options(config, end, shot):
-    """Keep loop data settings while selecting the complete search profile."""
-    require_search_mode(config.get("search_mode", ACTIVE_SEARCH_SETTINGS.mode))
+    """Build SHOT generation options for the current end and shot."""
     teacher = model_path(config["program_dir"], end, shot + 1) if shot < 15 else None
     options = dict(
         log_path=config["log_path"], save_path=Path(config["program_dir"]) / "data",
@@ -50,7 +48,7 @@ def generation_options(config, end, shot):
         model=config["base_model"], use_transformer=teacher is not None,
         transformer_model=teacher, transformer_target_end=[end],
         transformer_target_shot=[shot + 1] if teacher is not None else [],
-        max_simulations=ACTIVE_SEARCH_SETTINGS.max_simulations, use_gpu=True, shuffle_seed=12345,
+        max_simulations=DEFAULT_SHOT_MAX_SIMULATIONS, use_gpu=True, shuffle_seed=12345,
         chunk_start=config["chunk_start"], chunk_end=config["chunk_end"], chunk_size=BATCH_SIZE,
         num_workers=config["num_workers"], simulation_seed=config["simulation_seed"],
         inference_batch_size=config["inference_batch_size"],
@@ -59,8 +57,6 @@ def generation_options(config, end, shot):
         value_min_visit=3, value_delta_q=0.0, value_alpha_visit=0.5,
         value_beta_q=0.5, value_lambda_best=0.5,
     )
-    if ACTIVE_SEARCH_SETTINGS.mode == "shot_origin":
-        options["search_mode"] = "shot_origin"
     return options
 
 
@@ -72,7 +68,6 @@ def run_worker(job):
     from transformer.utility import split_train_test_set
 
     config, end, shot = job["config"], job["end"], job["shot"]
-    require_search_mode(config.get("search_mode", ACTIVE_SEARCH_SETTINGS.mode))
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is required for this GPU pipeline")
     if job["stage"] == "generate":
@@ -122,8 +117,6 @@ def run_stage(config, end, shot, stage):
 
 
 def run_pipeline(config):
-    require_search_mode(config.get("search_mode", ACTIVE_SEARCH_SETTINGS.mode))
-    config = dict(config, search_mode=ACTIVE_SEARCH_SETTINGS.mode)
     sequence = positions(config["start_end"], config["start_shot"],
                          config["stop_end"], config["stop_shot"])
     # A run learns only its newly generated files, not leftovers from older runs.
@@ -172,7 +165,7 @@ def main():
                         help="root for data/, model/ and record/ outputs")
     parser.add_argument("--log-path", type=Path, default=ROOT / "LearnLog/all")
     parser.add_argument("--base-model", type=Path,
-                        default=ROOT / "model" / ACTIVE_SEARCH_SETTINGS.base_model_name)
+                        default=ROOT / "model" / "transformer-supervised-model-AdamW.bin")
     for name, default in (("start-end", 9), ("start-shot", 15), ("stop-end", 0), ("stop-shot", 0)):
         parser.add_argument(f"--{name}", type=int, default=default)
     args = parser.parse_args()
@@ -185,16 +178,12 @@ def main():
         parser.error("log-path and base-model must exist")
     if args.chunk_end * BATCH_SIZE >= len(os.listdir(args.log_path)):
         parser.error("chunk_end is outside the input records")
-    # The legacy CNN loader swallows load errors. Check once before starting the loop.
+    # Check the base model before starting the loop.
     import torch
-    from nn.network.dual_net import DualNet
+    from transformer.network import TransformerNetwork
     if not torch.cuda.is_available():
         parser.error("CUDA is required for this GPU pipeline")
-    if ACTIVE_SEARCH_SETTINGS.mode == "shot":
-        network = DualNet(torch.device("cpu"))
-    else:
-        from transformer.network import TransformerNetwork
-        network = TransformerNetwork()
+    network = TransformerNetwork()
     network.load_state_dict(torch.load(args.base_model, map_location="cpu", weights_only=True))
     del network
     run_pipeline(config)

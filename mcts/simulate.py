@@ -6,16 +6,11 @@ import numpy as np
 from . import fast_simulator
 from .state import State
 from board.constant import VX_SIZE, VX_MIN, VX_MAX, VY_MIN, VY_MAX, \
-                            VY_SHEET_MAX
-from transformer.params import (
-    TRANSFORMER_VY_MODE,
-    TransformerVyMode,
-    get_transformer_action_dim,
-    get_transformer_vy_sizes,
-)
+                            VY_SHEET_MAX, VY_SIZE, VY_SHEET_SIZE, VY_EXTRA_SIZE
+from transformer.params import TRANSFORMER_ACTION_DIM
 from .params import STDDV_SPEED, STDDV_ANGLE
 
-N_ACTIONS = get_transformer_action_dim(TRANSFORMER_VY_MODE)
+N_ACTIONS = TRANSFORMER_ACTION_DIM
 StonePos = Tuple[float, float]
 Stones16 = List[Optional[StonePos]]
 ShotNoise = Tuple[float, float]
@@ -43,29 +38,24 @@ def _vx_idx_to_value(vxi: int) -> float:
 
 def _vy_idx_to_value(
     vyi: int,
-    action_type: TransformerVyMode = TRANSFORMER_VY_MODE,
 ) -> float:
     # policy_shot と同じ：前半は VY_MIN..VY_SHEET_MAX、後半は VY_SHEET_MAX..VY_MAX
-    vy_sheet_size, vy_extra_size, _ = get_transformer_vy_sizes(action_type)
-    dvy = (VY_SHEET_MAX - VY_MIN) / vy_sheet_size
-    dvy_extra = (VY_MAX - VY_SHEET_MAX) / vy_extra_size
+    dvy = (VY_SHEET_MAX - VY_MIN) / VY_SHEET_SIZE
+    dvy_extra = (VY_MAX - VY_SHEET_MAX) / VY_EXTRA_SIZE
 
-    if vyi < vy_sheet_size:
+    if vyi < VY_SHEET_SIZE:
         return VY_MIN + (vyi + 0.5) * dvy
     else:
-        vy2 = vyi - vy_sheet_size  # 高速域内のインデックス
+        vy2 = vyi - VY_SHEET_SIZE  # 高速域内のインデックス
         return VY_SHEET_MAX + (vy2 + 0.5) * dvy_extra
 
 def decode_action(
     action: int,
-    action_type: TransformerVyMode = TRANSFORMER_VY_MODE,
 ) -> Tuple[float, float, int]:
-    n_actions = get_transformer_action_dim(action_type)
-    _, _, vy_size = get_transformer_vy_sizes(action_type)
-    if not (0 <= action < n_actions):
+    if not (0 <= action < N_ACTIONS):
         raise ValueError(f"action out of range: {action}")
 
-    board_len = VX_SIZE * vy_size
+    board_len = VX_SIZE * VY_SIZE
 
     # spin: 0=cw, 1=ccw（policy_shot と同じ並び）
     if action >= board_len:
@@ -79,7 +69,7 @@ def decode_action(
     vyi = cell // VX_SIZE
 
     vx = _vx_idx_to_value(vxi)
-    vy = _vy_idx_to_value(vyi, action_type)
+    vy = _vy_idx_to_value(vyi)
     return vx, vy, spin
 
 def _add_noise_to_vector(
@@ -108,7 +98,6 @@ def _add_noise_to_vector(
 def simulator_step(
     state: State,
     action: int,
-    action_type: TransformerVyMode = TRANSFORMER_VY_MODE,
 ) -> State:
     """
     1手進める。スコア計算やエンド更新はここではしない（shot_indexだけ進める）。
@@ -116,9 +105,9 @@ def simulator_step(
     if state.is_end_terminal():
         return state
 
-    vx, vy, spin = decode_action(action, action_type)
+    vx, vy, spin = decode_action(action)
     vx, vy = _add_noise_to_vector(vx, vy, STDDV_SPEED, STDDV_ANGLE)
-    debug_vx, debug_vy, debug_spin = decode_action(action, action_type)
+    debug_vx, debug_vy, debug_spin = decode_action(action)
     
     if DEBUG_SIM_INDEX:
         print(f"[SIMULATOR_STEP] action={action} -> vx={vx:.3f} vy={vy:.3f} spin={spin}")
