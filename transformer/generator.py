@@ -6,23 +6,26 @@ dcl2 の局面から shot16 の policy , value を学習するためのデータ
 3. 16投目を選択するための探索を行う
 """
 import numpy as np
-import copy
 import os
 import sys
 import json
 import random
-import gc
 from pathlib import Path
 from typing import List, Optional
-
-import torch
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from common.translate_state import convert_team_stoi, scores_to_scorediff_for_team0
-from transformer.utility import get_torch_device, load_transformer_network
+from transformer.utility import (
+    _flip_policy_target,
+    _normalize_distribution,
+    _count_team_stones_on_sheet,
+    _cleanup_after_save,
+    _mirror_stones_x,
+    load_transformer_network,
+)
 from transformer.feature import generate_input_features, _shot_team
 from transformer.params import (
     DEFAULT_TRANSFORMER_CONFIG,
@@ -31,76 +34,10 @@ from transformer.params import (
     STONE_FEAT_DIM,
 )
 from mcts.search import mcts_search, set_root_state
-from board.constant import VX_SIZE, VY_SIZE
 from learning_param import BATCH_SIZE, DATA_SET_SIZE
 
 N_ACTIONS = DEFAULT_TRANSFORMER_CONFIG.action_dim
 N_VALUE_CLASSES = DEFAULT_TRANSFORMER_CONFIG.value_dim
-
-
-def _flip_policy_target(policy_target):
-    policy = np.asarray(policy_target)
-    if policy.size != N_ACTIONS:
-        raise ValueError(f"policy_target size must be {N_ACTIONS}, got {policy.size}")
-
-    policy_3d = policy.reshape(2, VY_SIZE, VX_SIZE)
-    flipped = policy_3d[::-1, :, ::-1]
-    return flipped.reshape(N_ACTIONS).copy()
-
-
-def _normalize_distribution(target, expected_size: int, name: str) -> np.ndarray:
-    """KLD 用に、MCTS のカウント列を合計 1.0 の確率分布へ変換する。"""
-
-    distribution = np.asarray(target, dtype=np.float32)
-    if distribution.shape != (expected_size,):
-        raise ValueError(f"{name} must have shape ({expected_size},), got {distribution.shape}")
-    if not np.all(np.isfinite(distribution)):
-        raise ValueError(f"{name} contains non-finite values")
-    if np.any(distribution < 0):
-        raise ValueError(f"{name} contains negative values")
-
-    total = float(distribution.sum())
-    if total <= 0.0:
-        raise ValueError(f"{name} sum must be positive, got {total}")
-
-    return (distribution / total).astype(np.float32, copy=False)
-
-
-def _count_team_stones_on_sheet(stones, team: int) -> int:
-    if len(stones) != MAX_STONES:
-        raise ValueError(f"stones must have length {MAX_STONES}, got {len(stones)}")
-    if team == 0:
-        team_stones = stones[:8]
-    elif team == 1:
-        team_stones = stones[8:16]
-    else:
-        raise ValueError(f"team must be 0 or 1, got {team}")
-    return sum(stone is not None for stone in team_stones)
-
-
-def _cleanup_after_save(use_gpu: bool) -> None:
-    gc.collect()
-    if use_gpu and torch.cuda.is_available():
-        torch.cuda.empty_cache()
-
-
-def _mirror_stones_x(stones):
-    """左右反転用に、raw stones の x 座標だけ符号反転する。"""
-
-    mirrored_stones = []
-    for stone in stones:
-        if stone is None:
-            mirrored_stones.append(None)
-            continue
-
-        mirrored_stone = copy.deepcopy(stone)
-        try:
-            mirrored_stone["position"]["x"] = -float(mirrored_stone["position"]["x"])
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError("stone must have position.x for mirroring") from exc
-        mirrored_stones.append(mirrored_stone)
-
-    return mirrored_stones
 
 
 def _save_data(
@@ -176,10 +113,8 @@ def generate_data(
     policy_data = []
     value_data = []
     
-    device = get_torch_device(use_gpu=use_gpu)
     model_path = Path(__file__).resolve().parents[1] / "model" / model
     network = load_transformer_network(model_path, use_gpu=use_gpu)
-    network.to(device)
 
     log_files = os.listdir(log_path)
 

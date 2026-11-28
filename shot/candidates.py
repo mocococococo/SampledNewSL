@@ -3,15 +3,6 @@ from __future__ import annotations
 import math
 from typing import List
 
-from .node import N_ACTIONS
-
-
-def top_k_actions(pi: List[float], k: int) -> List[int]:
-    if len(pi) != N_ACTIONS:
-        raise RuntimeError(f"policy length mismatch: {len(pi)} != {N_ACTIONS}")
-    k = max(1, min(int(k), len(pi)))
-    return sorted(range(len(pi)), key=lambda a: pi[a], reverse=True)[:k]
-
 
 def ceil_log2(n: int) -> int:
     if n <= 1:

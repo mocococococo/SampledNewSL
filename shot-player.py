@@ -53,9 +53,6 @@ def _load_transformer_networks_by_shot(
 @click.option('--use_gpu', type=bool, default=True, help='use_gpu (default: True)')
 @click.option('--name', type=str, default="SHOT_NewSL", help='AIname (default: SHOT_NewSL)')
 @click.option('--debug', type=bool, default=False, help='debug (default: False)')
-@click.option('--use_search_based_model', type=bool, default=False, help='探索統計学習モデルを使用するかどうか (default: False)')
-@click.option('--transformer_target_end', type=int, multiple=True, default=(9, 10), help='transformer_target_end (default: 9, 10). Can specify multiple values.')
-@click.option('--transformer_target_shot', type=int, multiple=True, default=(7, 8, 9, 10, 11, 12, 13, 14, 15,), help='transformer_target_shot (default: 7, 8, 9, 10, 11, 12, 13, 14, 15). Can specify multiple values.')
 
 def main(**kwargs):
     host = kwargs['host']
