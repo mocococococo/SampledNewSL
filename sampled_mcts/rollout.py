@@ -6,8 +6,8 @@ from mcts.state import State, is_end_terminal
 from mcts.simulate import simulator_step, simulator_step_continuous, decode_action
 import torch
 from transformer_continuous.sampling import sample_actions
-from .hybrid_policy import get_policy, get_value_probs, get_value_mode, is_continuous_policy
-from .params import PUCT_DEBUG_SCORE_FLAG, PUCT_DEBUG_SCORE_LIMIT
+from .hybrid_policy import get_policy, get_value_probs, get_value_mode, is_continuous_policy, _should_use_search_based_model
+from .params import PUCT_DEBUG_SCORE_FLAG, PUCT_DEBUG_SCORE_LIMIT, EXTRA_END_HAMMER_WIN_VALUE
 
 
 _SCORE_DEBUG = PUCT_DEBUG_SCORE_FLAG
@@ -187,17 +187,15 @@ def next_end_state(state: State, end_score: int) -> State:
 
 
 def end_win_value(state: State, view_team: int) -> float:
-    """エンド終了後の継続評価。勝敗確定までwin-tableを使用しない。"""
-    current = state
-    while True:
-        end_score = _end_score_diff_team0_minus_team1(current.stones)
-        following = next_end_state(current, end_score)
-        if current.end < 9:
-            value = float(get_value_probs(following)[0])
-            return value if following.to_move() == view_team else -value
-        if following.score_diff != 0:
-            value = 1.0 if following.score_diff > 0 else -1.0
-            return value if view_team == 0 else -value
-        current = following
-        while not is_end_terminal(current):
-            current = simulator_step_continuous(current, *rollout_action(current))
+    """エンド終了後の継続評価。同点の延長開始局面は学習済みWin-Valueを優先する。"""
+    end_score = _end_score_diff_team0_minus_team1(state.stones)
+    following = next_end_state(state, end_score)
+    if state.end < 9 or (
+        following.score_diff == 0 and _should_use_search_based_model(following)
+    ):
+        value = float(get_value_probs(following)[0])
+        return value if following.to_move() == view_team else -value
+    if following.score_diff != 0:
+        value = 1.0 if following.score_diff > 0 else -1.0
+        return value if view_team == 0 else -value
+    return EXTRA_END_HAMMER_WIN_VALUE if following.hammer_team == view_team else -EXTRA_END_HAMMER_WIN_VALUE

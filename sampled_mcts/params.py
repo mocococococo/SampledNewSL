@@ -27,6 +27,9 @@ DEFAULT_TIME_LIMIT_SEC_LIST = {
 # rollout
 ROLLOUT_USE_GREEDY_POLICY = True  # Trueならargmax(policy)、Falseならサンプルなどに拡張
 
+# 延長開始時、学習済みWin-Valueを利用できない場合の後攻視点の評価値
+EXTRA_END_HAMMER_WIN_VALUE = 0.874167
+
 # State.key 量子化
 STATE_POS_SCALE = 100            # 座標をround(v*scale)して整数化
 
