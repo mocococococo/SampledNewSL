@@ -1,6 +1,7 @@
 __pycache__/
 /env
 /data
+/continuous/**/data/
 /archive
 /docs
 /LearnLog
