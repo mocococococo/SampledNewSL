@@ -599,6 +599,7 @@ def _generate_chunk(
 @click.option("--value-mode", type=click.Choice(["score", "win"]), default="score")
 @click.option("--k-g", type=int, default=2)
 @click.option("--program-dir", type=click.Path(path_type=Path), default=None)
+@click.option("--base-model-dir", type=click.Path(path_type=Path), default=None)
 
 @click.option(
     "--chunk_start",
@@ -699,12 +700,14 @@ def main(
     value_mode: str,
     k_g: int,
     program_dir: Optional[Path],
+    base_model_dir: Optional[Path],
 ) -> None:
     from transformer_continuous.shot_pipeline import generation_options
     program_dir = program_dir or ROOT_DIR / "continuous" / value_mode / run_name
     config = dict(
         program_dir=program_dir, log_path=log_path,
         base_model=ROOT_DIR / "model" / "transformer-supervised-model-AdamW.bin",
+        base_model_dir=base_model_dir,
         chunk_start=chunk_start, chunk_end=chunk_end, num_workers=num_workers,
         simulation_seed=simulation_seed, inference_batch_size=inference_batch_size,
         value_mode=value_mode, k_g=k_g,

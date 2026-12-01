@@ -464,19 +464,19 @@ def main():
     parser.add_argument(
         "--start-shot",
         type=int,
-        default=15,
+        default=13,
     )
 
     parser.add_argument(
         "--stop-end",
         type=int,
-        default=0,
+        default=8,
     )
 
     parser.add_argument(
         "--stop-shot",
         type=int,
-        default=0,
+        default=15,
     )
 
     parser.add_argument(

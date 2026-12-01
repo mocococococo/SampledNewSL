@@ -116,6 +116,9 @@ def main():
         str(args.k_g),
     ]
 
+    if node.get("base_model_dir") is not None:
+        launcher_args += ["--base-model-dir", str(node["base_model_dir"])]
+
     if use_gpu:
         launcher_args.append(
             "--use-gpu"

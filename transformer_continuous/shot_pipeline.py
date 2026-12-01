@@ -56,7 +56,10 @@ def generation_options(config, end, shot):
         log_path=config["log_path"], save_path=Path(config["program_dir"]) / "data",
         data_size=70000, target_end=end, target_shot=[shot],
         use_end_augmentation=True, use_score_diff_augmentation=False,
-        model=config["base_model"], use_transformer=bool(position_models),
+        model=(
+            Path(config["base_model_dir"]) / f"end_{end}" / f"{model_name(end, shot)}.bin"
+            if config.get("base_model_dir") is not None else config["base_model"]
+        ), use_transformer=bool(position_models),
         transformer_model=teacher, transformer_target_end=list(range(10)),
         transformer_target_shot=list(range(16)),
         position_models=position_models, search_kind="teacher",
@@ -180,6 +183,7 @@ def main():
     parser.add_argument("--log-path", type=Path, default=ROOT / "LearnLog/all")
     parser.add_argument("--base-model", type=Path,
                         default=ROOT / "model" / "transformer-supervised-model-AdamW.bin")
+    parser.add_argument("--base-model-dir", type=Path, default=None)
     for name, default in (("start-end", 9), ("start-shot", 15), ("stop-end", 0), ("stop-shot", 0)):
         parser.add_argument(f"--{name}", type=int, default=default)
     parser.add_argument("--value-mode", choices=("score", "win"), default="score")
@@ -192,7 +196,8 @@ def main():
     positions(args.start_end, args.start_shot, args.stop_end, args.stop_shot)
     if args.chunk_start < 0 or args.chunk_end < args.chunk_start or args.simulation_seed < 0:
         parser.error("Invalid chunk range or simulation seed")
-    if not args.log_path.is_dir() or not args.base_model.is_file():
+    base_model = Path(generation_options(config, args.start_end, args.start_shot)["model"])
+    if not args.log_path.is_dir() or not base_model.is_file():
         parser.error("log-path and base-model must exist")
     if args.chunk_end * BATCH_SIZE >= len(os.listdir(args.log_path)):
         parser.error("chunk_end is outside the input records")
@@ -202,7 +207,7 @@ def main():
     if not torch.cuda.is_available():
         parser.error("CUDA is required for this GPU pipeline")
     network = TransformerNetwork()
-    network.load_state_dict(torch.load(args.base_model, map_location="cpu", weights_only=True))
+    network.load_state_dict(torch.load(base_model, map_location="cpu", weights_only=True))
     del network
     run_pipeline(config)
 

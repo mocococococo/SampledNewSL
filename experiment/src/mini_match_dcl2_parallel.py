@@ -43,7 +43,7 @@ DCL2_FORMAT_VERSION = 1
 def _atomic_write(path: Path, contents: str) -> None:
     """完成したファイルだけを公開する。ワーカー間ではファイル名が異なる。"""
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    temporary = path.with_name(f".{path.stem}.{os.getpid()}.tmp")
     try:
         temporary.write_text(contents, encoding="utf-8")
         os.replace(temporary, path)
@@ -403,7 +403,7 @@ def _restore_missing_dcl2(records, jobs, output_dir: Path, log_path: Path, width
 
 def main(
     log_path: str | Path = NEWSL_DIR / "LearnLog" / "all",
-    save_path: str | Path = NEWSL_DIR / "experiment" / "data",
+    save_path: str | Path = _repo_dir / "experiment" / "data",
     player_a_kind: str = "Kura",
     player_b_kind: str = "Transformer",
     target_end: int = 9,
@@ -569,9 +569,9 @@ if __name__ == "__main__":
     # 必要な設定をここで変更する。
     result_dir = main(
         log_path=NEWSL_DIR / "LearnLog" / "all",
-        save_path=NEWSL_DIR / "experiment" / "data",
+        save_path=_repo_dir / "experiment" / "data",
         player_a_kind="Transformer",
-        player_b_kind="transformer_continuous",
+        player_b_kind="Transformer_continuous",
         player_a_search_method="shot",
         player_b_search_method="shot",
         run_name="jiritsu-vs-silicon-wintable-fixed",
