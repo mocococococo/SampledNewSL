@@ -464,7 +464,7 @@ def main():
     parser.add_argument(
         "--start-shot",
         type=int,
-        default=13,
+        default=0,
     )
 
     parser.add_argument(

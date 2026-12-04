@@ -6,7 +6,7 @@ from mcts.state import State, is_end_terminal
 from mcts.simulate import simulator_step, simulator_step_continuous, decode_action
 import torch
 from transformer_continuous.sampling import sample_actions
-from .hybrid_policy import get_policy, get_value_probs, get_value_mode, is_continuous_policy, _should_use_search_based_model
+from .hybrid_policy import get_policy, get_value_probs, get_value_probs_batch, get_value_mode, is_continuous_policy, _should_use_search_based_model
 from .params import PUCT_DEBUG_SCORE_FLAG, PUCT_DEBUG_SCORE_LIMIT, EXTRA_END_HAMMER_WIN_VALUE
 
 
@@ -102,6 +102,7 @@ def _to_move_defined_even_if_terminal(state: State) -> int:
 def rollout_to_end_score(
     state: State,
     debug: bool = False,
+    next_end_value: float | None = None,
 ) -> float:
     """終端までプレイアウトし、返り値は「stateの手番視点」のスカラー"""
     global _SCORE_DEBUG
@@ -126,7 +127,7 @@ def rollout_to_end_score(
     had_hammer_this_end = (leaf_view_team == s.hammer_team)
 
     if get_value_mode() == "win":
-        v = end_win_value(s, leaf_view_team)
+        v = end_win_value(s, leaf_view_team, next_end_value=next_end_value)
     else:
         v = score_to_winvalue(s.end, score_end, score_diff_leaf, had_hammer_this_end)
 
@@ -186,16 +187,33 @@ def next_end_state(state: State, end_score: int) -> State:
     )
 
 
-def end_win_value(state: State, view_team: int) -> float:
+def end_win_value(state: State, view_team: int, next_end_value: float | None = None) -> float:
     """エンド終了後の継続評価。同点の延長開始局面は学習済みWin-Valueを優先する。"""
     end_score = _end_score_diff_team0_minus_team1(state.stones)
     following = next_end_state(state, end_score)
     if state.end < 9 or (
         following.score_diff == 0 and _should_use_search_based_model(following)
     ):
-        value = float(get_value_probs(following)[0])
+        value = float(get_value_probs(following)[0]) if next_end_value is None else next_end_value
         return value if following.to_move() == view_team else -value
     if following.score_diff != 0:
         value = 1.0 if following.score_diff > 0 else -1.0
         return value if view_team == 0 else -value
     return EXTRA_END_HAMMER_WIN_VALUE if following.hammer_team == view_team else -EXTRA_END_HAMMER_WIN_VALUE
+
+
+def get_next_end_value_probs_batch(states: list[State]) -> list[list[float] | None]:
+    """終端局面から次エンド開始局面を作り、必要なWin-Valueだけをまとめて推論する。"""
+    following_states = [
+        next_end_state(state, _end_score_diff_team0_minus_team1(state.stones))
+        for state in states
+    ]
+    value_indices = [
+        i for i, (state, following) in enumerate(zip(states, following_states))
+        if state.end < 9 or (
+            following.score_diff == 0 and _should_use_search_based_model(following)
+        )
+    ]
+    predictions = get_value_probs_batch([following_states[i] for i in value_indices])
+    values_by_index = dict(zip(value_indices, predictions))
+    return [values_by_index.get(i) for i in range(len(states))]

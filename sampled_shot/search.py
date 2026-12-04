@@ -8,10 +8,10 @@ from common.translate_state import stones_listdict_to_xy16
 from transformer_continuous.network import TransformerNetwork
 
 from sampled_mcts.hybrid_policy import (
-    get_policy_and_value, get_value_probs, get_value_probs_batch,
+    get_policy_and_value, get_value_probs, get_value_probs_batch, get_value_mode,
     reset_policy_selection_log, set_policy_context,
 )
-from sampled_mcts.rollout import rollout_to_end_score
+from sampled_mcts.rollout import rollout_to_end_score, get_next_end_value_probs_batch
 from mcts.simulate import simulator_step_continuous
 from mcts.state import State, is_end_terminal
 
@@ -144,9 +144,15 @@ def shot_search(
                 predictions = get_value_probs_batch(
                     [leaves[i] for i in nonterminal_indices],
                 )
+                values_by_index = dict(zip(nonterminal_indices, predictions))
+                if get_value_mode() == "win":
+                    terminal_indices = [i for i, leaf in enumerate(leaves) if is_end_terminal(leaf)]
+                    terminal_predictions = get_next_end_value_probs_batch(
+                        [leaves[i] for i in terminal_indices],
+                    )
+                    values_by_index.update(zip(terminal_indices, terminal_predictions))
                 dbg.toc("batch_inference")
                 dbg.tic("selection")
-                values_by_index = dict(zip(nonterminal_indices, predictions))
                 pending_leaves.extend(
                     (a, leaf, values_by_index.get(i))
                     for i, (a, leaf) in enumerate(zip(actions, leaves))
@@ -196,7 +202,13 @@ def shot_search(
         # 3) Evaluation
         dbg.tic("evaluation")
         if is_end_terminal(state) or not use_value:
-            v = rollout_to_end_score(state)  # state の手番視点で返す
+            v = rollout_to_end_score(
+                state,
+                next_end_value=(
+                    batch_value_probs[0]
+                    if batch_value_leaf and batch_value_probs is not None else None
+                ),
+            )  # state の手番視点で返す
         else:
             assert v_to_move is not None
             v = -float(v_to_move)  # v_to_move は leaf の手番視点なので、直前手番の視点へ反転する
