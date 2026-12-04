@@ -69,7 +69,6 @@ def start_chunk(
     shot,
     run_name,
     value_mode="score",
-    k_g=2,
 ):
     code, output = run_script(
         "remote_start.py",
@@ -83,8 +82,6 @@ def start_chunk(
         run_name,
         "--value-mode",
         value_mode,
-        "--k-g",
-        k_g,
     )
 
     print(
@@ -275,7 +272,6 @@ def fill_slots(
     shot,
     run_name,
     value_mode="score",
-    k_g=2,
 ):
     while (
         len(
@@ -308,7 +304,6 @@ def fill_slots(
             shot,
             run_name,
             value_mode=value_mode,
-            k_g=k_g,
         )
 
         if started:
@@ -354,7 +349,6 @@ def fill_pending_round_robin(
     run_name,
     unreachable_nodes=None,
     value_mode="score",
-    k_g=2,
 ):
     if unreachable_nodes is None:
         unreachable_nodes = set()
@@ -421,7 +415,6 @@ def fill_pending_round_robin(
                 shot,
                 run_name,
                 value_mode=value_mode,
-                k_g=k_g,
             )
 
             running[
@@ -639,7 +632,6 @@ def train_model(
     run_name,
     epochs=None,
     value_mode="score",
-    k_g=2,
 ):
     print(
         f"\nSTART TRAINING: "
@@ -655,8 +647,6 @@ def train_model(
         run_name,
         "--value-mode",
         value_mode,
-        "--k-g",
-        k_g,
     ]
 
     if epochs is not None:
@@ -736,7 +726,6 @@ def main():
     )
 
     parser.add_argument("--value-mode", choices=("score", "win"), default="score")
-    parser.add_argument("--k-g", type=int, default=2)
 
     args = parser.parse_args()
 
@@ -920,7 +909,6 @@ def main():
             args.shot,
             args.run_name,
             value_mode=args.value_mode,
-            k_g=args.k_g,
         )
 
     # ------------------------------------
@@ -1101,7 +1089,6 @@ def main():
             args.run_name,
             unreachable_nodes,
             value_mode=args.value_mode,
-            k_g=args.k_g,
         )
 
     if pending_chunks:
@@ -1164,7 +1151,6 @@ def main():
         args.run_name,
         args.epochs,
         value_mode=args.value_mode,
-        k_g=args.k_g,
     )
 
     print(

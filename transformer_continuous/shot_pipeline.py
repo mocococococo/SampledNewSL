@@ -13,6 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from learning_param import BATCH_SIZE, EPOCHS
+from remote_generate_continuous.remote_config import get_data_root, get_model_root
 from sampled_shot.params import DEFAULT_SHOT_INFERENCE_BATCH_SIZE, TEACHER_MAX_SIMULATIONS
 
 
@@ -30,8 +31,9 @@ def model_name(end, shot):
     return f"shot-end{end}-shot{shot}"
 
 
-def model_path(program_dir, end, shot):
-    return Path(program_dir) / "model" / f"{model_name(end, shot)}.bin"
+def model_path(program_dir, end, shot, run_name=None, value_mode="score"):
+    root = get_model_root(program_dir, run_name, value_mode=value_mode) if run_name is not None else Path(program_dir) / "model"
+    return root / f"end_{end}" / f"{model_name(end, shot)}.bin"
 
 
 def data_dir(program_dir, end, shot):
@@ -43,17 +45,19 @@ def generation_options(config, end, shot):
     teacher_position = (end, shot + 1) if shot < 15 else (
         (end + 1, 0) if config["value_mode"] == "win" and end < 9 else None
     )
-    teacher = model_path(config["program_dir"], *teacher_position) if teacher_position is not None else None
+    run_name = config.get("run_name")
+    teacher = model_path(config["program_dir"], *teacher_position, run_name=run_name, value_mode=config["value_mode"]) if teacher_position is not None else None
     position_models = {}
-    if config["value_mode"] == "win":
-        for extra_shot in range(16):
-            extra_model = model_path(config["program_dir"], 9, extra_shot)
-            if extra_model.is_file():
-                position_models[f"9:{extra_shot}"] = str(extra_model)
+    if config["value_mode"] == "win" and (end, shot) == (9, 15):
+        extra_model = model_path(config["program_dir"], 9, 0, run_name=run_name, value_mode=config["value_mode"])
+        if extra_model.is_file():
+            position_models["9:0"] = str(extra_model)
     if teacher_position is not None:
         position_models[f"{teacher_position[0]}:{teacher_position[1]}"] = str(teacher)
     options = dict(
-        log_path=config["log_path"], save_path=Path(config["program_dir"]) / "data",
+        log_path=config["log_path"],
+        save_path=(get_data_root(config["program_dir"], run_name, value_mode=config["value_mode"])
+                   if run_name is not None else Path(config["program_dir"]) / "data"),
         data_size=70000, target_end=end, target_shot=[shot],
         use_end_augmentation=True, use_score_diff_augmentation=False,
         model=(
@@ -63,7 +67,7 @@ def generation_options(config, end, shot):
         transformer_model=teacher, transformer_target_end=list(range(10)),
         transformer_target_shot=list(range(16)),
         position_models=position_models, search_kind="teacher",
-        value_mode=config["value_mode"], k_g=config["k_g"],
+        value_mode=config["value_mode"],
         max_simulations=TEACHER_MAX_SIMULATIONS, use_gpu=True, shuffle_seed=12345,
         chunk_start=config["chunk_start"], chunk_end=config["chunk_end"], chunk_size=BATCH_SIZE,
         num_workers=config["num_workers"], simulation_seed=config["simulation_seed"],
@@ -108,8 +112,9 @@ def run_worker(job):
             raise ValueError(f"No complete training batch: {folder}")
         train(program_dir=config["program_dir"], data_dir=folder,
               model_name=model_name(end, shot), use_gpu=True,
+              model_output_path=model_path(config["program_dir"], end, shot),
               batch_size=config["batch_size"], epochs=config["epochs"],
-              k_g=config["k_g"], value_mode=config["value_mode"])
+              value_mode=config["value_mode"])
     else:
         raise ValueError(f"Unknown stage: {job['stage']}")
 
@@ -178,7 +183,7 @@ def main():
     parser.add_argument("--simulation_seed", type=int, default=0)
     parser.add_argument("--batch-size", type=positive, default=BATCH_SIZE)
     parser.add_argument("--epochs", type=positive, default=EPOCHS)
-    parser.add_argument("--program-dir", type=Path, default=None,
+    parser.add_argument("--program-dir", type=Path, default=ROOT,
                         help="root for data/, model/ and record/ outputs")
     parser.add_argument("--log-path", type=Path, default=ROOT / "LearnLog/all")
     parser.add_argument("--base-model", type=Path,
@@ -187,10 +192,7 @@ def main():
     for name, default in (("start-end", 9), ("start-shot", 15), ("stop-end", 0), ("stop-shot", 0)):
         parser.add_argument(f"--{name}", type=int, default=default)
     parser.add_argument("--value-mode", choices=("score", "win"), default="score")
-    parser.add_argument("--k-g", type=int, default=2)
     args = parser.parse_args()
-    if args.program_dir is None:
-        args.program_dir = ROOT / "continuous" / args.value_mode
     config = {key: str(value.resolve()) if isinstance(value, Path) else value
               for key, value in vars(args).items()}
     positions(args.start_end, args.start_shot, args.stop_end, args.stop_shot)

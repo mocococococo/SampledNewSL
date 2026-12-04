@@ -54,7 +54,6 @@ def train(
     data_dir: str | Path | None = None,
     loss_history_dir: str | Path | None = None,
     model_output_path: str | Path | None = None,
-    k_g: int = 2,
     value_mode: str = "score",
 ) -> None:
     """TransformerNetwork を教師あり学習する。"""
@@ -97,7 +96,7 @@ def train(
 
     device = get_torch_device(use_gpu=use_gpu)
 
-    transformer_net = TransformerNetwork(k_g=k_g, value_mode=value_mode)
+    transformer_net = TransformerNetwork(value_mode=value_mode)
     transformer_net.to(device)
 
     if OPTIMIZER_NAME == "sgd":

@@ -577,8 +577,8 @@ if __name__ == "__main__":
         run_name="jiritsu-vs-silicon-wintable-fixed",
         continuous_models_by_shot={
             (9, 15): (
-                _repo_dir / "continuous" / "win" / "jiritsu-vs-silicon-wintable-fixed"
-                / "model" / "shot-end9-shot15.bin"
+                _repo_dir / "model" / "distribute" / "jiritsu-vs-silicon-wintable-fixed"
+                / "win" / "end_9" / "shot-end9-shot15.bin"
             ),
         },
         continuous_value_mode="win",

@@ -31,6 +31,7 @@ def model_path(
             run_name,
             value_mode=value_mode,
         )
+        / f"end_{end}"
         / model_name(end, shot)
     )
 
@@ -126,7 +127,6 @@ def run_distribute(
     poll_seconds,
     run_name,
     value_mode="score",
-    k_g=2,
 ):
     command = [
         sys.executable,
@@ -146,8 +146,6 @@ def run_distribute(
         str(run_name),
         "--value-mode",
         value_mode,
-        "--k-g",
-        str(k_g),
     ]
 
     if epochs is not None:
@@ -498,7 +496,6 @@ def main():
     )
 
     parser.add_argument("--value-mode", choices=("score", "win"), default="win")
-    parser.add_argument("--k-g", type=int, default=2)
 
     args = parser.parse_args()
     
@@ -594,12 +591,11 @@ def main():
             resolved
         )
 
-    # 再開時にも、延長rolloutで使う学習済みの最終エンドモデルを配布する。
-    if args.value_mode == "win":
-        for extra_shot in range(16):
-            extra_model = model_path(9, extra_shot, run_name, value_mode=args.value_mode)
-            if extra_model.is_file():
-                ensure_synced(extra_model)
+    # 最終投を生成する場合に、延長開始の評価用モデルを配布する。
+    if args.value_mode == "win" and (9, 15) in sequence:
+        extra_model = model_path(9, 0, run_name, value_mode=args.value_mode)
+        if extra_model.is_file():
+            ensure_synced(extra_model)
 
     total = len(
         sequence
@@ -694,7 +690,6 @@ def main():
             args.poll_seconds,
             run_name,
             value_mode=args.value_mode,
-            k_g=args.k_g,
         )
 
         # --------------------------------

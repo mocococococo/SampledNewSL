@@ -120,7 +120,6 @@ def _validate_transformer_data_set(
 def load_transformer_network(
     model_file_path: str | Path,
     use_gpu: bool,
-    k_g: int = 2,
     value_mode: str = "score",
 ) -> TransformerNetwork:
     """学習済み TransformerNetwork を読み込んで返す。"""
@@ -131,7 +130,7 @@ def load_transformer_network(
         raise FileNotFoundError(f"model file not found: {model_path}")
 
     network = TransformerNetwork(
-        k_g=k_g, value_mode=value_mode,
+        value_mode=value_mode,
     )
     state_dict = torch.load(model_path, map_location=device)
     network.load_state_dict(state_dict)
@@ -150,10 +149,10 @@ def flip_actions(actions):
     return mirrored
 
 
-def load_position_networks(model_paths, use_gpu: bool, k_g: int = 2, value_mode: str = "score"):
+def load_position_networks(model_paths, use_gpu: bool, value_mode: str = "score"):
     return {
         tuple(int(part) for part in position.split(":")): load_transformer_network(
-            path, use_gpu=use_gpu, k_g=k_g, value_mode=value_mode,
+            path, use_gpu=use_gpu, value_mode=value_mode,
         )
         for position, path in model_paths.items()
     }

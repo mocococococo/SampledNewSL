@@ -112,7 +112,6 @@ def generate_data(
     chunk_index: int = 0,
     chunk_size: Optional[int] = None,
     value_mode: str = "score",
-    k_g: int = 2,
     k_sample: int = DEFAULT_K_SAMPLE,
     position_models: Optional[dict[str, str]] = None,
     sl_model: str | Path = "transformer-supervised-model-AdamW.bin",
@@ -128,10 +127,10 @@ def generate_data(
     value_data = []
     
     model_path = Path(__file__).resolve().parents[1] / "model" / model
-    network = load_transformer_network(model_path, use_gpu=use_gpu, k_g=k_g, value_mode=value_mode)
+    network = load_transformer_network(model_path, use_gpu=use_gpu, value_mode=value_mode)
     discrete_path = Path(__file__).resolve().parents[1] / "model" / sl_model
     discrete_network = load_discrete_network(discrete_path, use_gpu=use_gpu)
-    networks = load_position_networks(position_models or {}, use_gpu, k_g, value_mode)
+    networks = load_position_networks(position_models or {}, use_gpu, value_mode)
     networks.update({(target_end, shot): network for shot in target_shot})
 
     log_files = os.listdir(log_path)
@@ -211,16 +210,17 @@ def generate_data(
                 scorediff_for_shot_team = expanded_score_diff if shot_team == 0 else -expanded_score_diff
                 print(f"shot: {shot}, expanded_score_diff: {scorediff_for_shot_team}")
                 
-                # まず、絶対に勝てない局面を排除する
-                # シートに残っているストーンの数を数える
-                max_possible_end_score = _count_team_stones_on_sheet(stones, shot_team) + 1
+                if value_mode == "score" or (value_mode == "win" and end == 9):
+                    # まず、絶対に勝てない局面を排除する
+                    # シートに残っているストーンの数を数える
+                    max_possible_end_score = _count_team_stones_on_sheet(stones, shot_team) + (8 - shot // 2 if value_mode == "win" else 1)
                 
-                # 現在のスコア差と、シート上のストーンの数から、絶対に勝てない局面を排除する
-                if max_possible_end_score + scorediff_for_shot_team < 0:
-                    print(f"Skip at shot {shot} due to unWinnable position: "
-                          f"max_possible_end_score={max_possible_end_score}, "
-                          f"scorediff_for_shot_team={scorediff_for_shot_team}")
-                    continue
+                    # 現在のスコア差と、シート上のストーンの数から、絶対に勝てない局面を排除する
+                    if max_possible_end_score + scorediff_for_shot_team < 0:
+                        print(f"Skip at shot {shot} due to unWinnable position: "
+                              f"max_possible_end_score={max_possible_end_score}, "
+                              f"scorediff_for_shot_team={scorediff_for_shot_team}")
+                        continue
 
                 # 勝てる可能性が少しでもある局面について、探索を行って教師データを生成する
                 root = set_root_state(
@@ -338,11 +338,11 @@ def generate_data(
 if __name__ == "__main__":
     generate_data(
         log_path=Path(__file__).resolve().parents[1] / "LearnLog" / "all",
-        save_path=Path(__file__).resolve().parents[1] / "continuous" / "score" / "mcts_data",
+        save_path=Path(__file__).resolve().parents[1] / "data",
         data_size=70000,
         target_end=9,
         target_shot=[15],
-        model=Path(__file__).resolve().parents[1] / "continuous" / "score" / "model" / "shot-end9-shot15.bin",
+        model=Path(__file__).resolve().parents[1] / "model" / "end_9" / "shot-end9-shot15.bin",
         max_simulations=10000,
         use_gpu=True,
         shuffle_seed=12345,

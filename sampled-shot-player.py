@@ -23,17 +23,16 @@ def _load_transformer_networks_by_position(
     transformer_target_end: tuple[int, ...],
     transformer_target_shot: tuple[int, ...],
     use_gpu: bool,
-    k_g: int,
     value_mode: str,
 ):
     networks = {}
     for end in sorted(set(min(int(end), 9) for end in transformer_target_end)):
         for shot in sorted(set(int(shot) for shot in transformer_target_shot)):
-            model_path = model_dir / f"shot-end{end}-shot{shot}.bin"
+            model_path = model_dir / f"end_{end}" / f"shot-end{end}-shot{shot}.bin"
             if not model_path.exists():
                 raise FileNotFoundError(f"transformer model for end {end} shot {shot} not found: {model_path}")
             networks[end, shot] = load_transformer_network(
-                model_path, use_gpu=use_gpu, k_g=k_g, value_mode=value_mode,
+                model_path, use_gpu=use_gpu, value_mode=value_mode,
             )
     return networks
 
@@ -43,7 +42,6 @@ def _load_transformer_networks_by_position(
 @click.option('--transformer_target_shot', type=int, multiple=True, default=tuple(range(16)))
 @click.option('--model-dir', type=click.Path(path_type=Path), default=None, help='Continuous model directory')
 @click.option('--value-mode', type=click.Choice(['score', 'win']), default='score')
-@click.option('--k-g', type=int, default=2)
 @click.option('--k-sample', type=int, default=256)
 @click.option('--host', type=str, default="localhost", help='Host name (default: localhost)')
 @click.option('--port', type=int, default=10000, help='Port number (default: 10000)')
@@ -58,7 +56,7 @@ def main(**kwargs):
     sl_model_path = _model_path(kwargs['sl_model'])
     use_gpu = kwargs['use_gpu']
     value_mode = kwargs['value_mode']
-    model_dir = kwargs['model_dir'] or Path(__file__).resolve().parent / 'continuous' / value_mode / 'model'
+    model_dir = kwargs['model_dir'] or Path(__file__).resolve().parent / 'model'
     cli_name = kwargs['name']
     debug = kwargs['debug']
 
@@ -81,7 +79,7 @@ def main(**kwargs):
     transformer_target_shot = kwargs['transformer_target_shot']
     networks = _load_transformer_networks_by_position(
         model_dir, transformer_target_end, transformer_target_shot,
-        use_gpu, kwargs['k_g'], value_mode,
+        use_gpu, value_mode,
     )
 
     is_ready_message = cli.convert_is_ready(is_ready)

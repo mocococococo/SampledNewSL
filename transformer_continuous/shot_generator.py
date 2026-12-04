@@ -171,7 +171,6 @@ def generate_data(
     num_workers: int = 1,
     simulation_seed: int = 0,
     value_mode: str = "score",
-    k_g: int = 2,
     k_sample: int = DEFAULT_K_SAMPLE,
     position_models: Optional[dict[str, str]] = None,
     search_kind: str = "teacher",
@@ -220,7 +219,7 @@ def generate_data(
         value_delta_q=value_delta_q, value_alpha_visit=value_alpha_visit,
         value_beta_q=value_beta_q, value_lambda_best=value_lambda_best,
         inference_batch_size=inference_batch_size,
-        value_mode=value_mode, k_g=k_g, k_sample=k_sample,
+        value_mode=value_mode, k_sample=k_sample,
         position_models=position_models, search_kind=search_kind, sl_model=sl_model,
     )
     jobs = []
@@ -317,7 +316,7 @@ def _generate_chunk(
     transformer_target_shot, max_simulations, use_gpu, policy_min_visit,
     policy_delta_q, policy_alpha_visit, policy_beta_q, policy_lambda_best,
     value_min_visit, value_delta_q, value_alpha_visit, value_beta_q,
-    value_lambda_best, inference_batch_size, value_mode, k_g, k_sample,
+    value_lambda_best, inference_batch_size, value_mode, k_sample,
     position_models, search_kind, sl_model,
 ) -> None:
     log_size = 0
@@ -331,7 +330,7 @@ def _generate_chunk(
         network = load_discrete_network(model_path, use_gpu=use_gpu)
         discrete_network = network
     else:
-        network = load_transformer_network(model_path, use_gpu=use_gpu, k_g=k_g, value_mode=value_mode)
+        network = load_transformer_network(model_path, use_gpu=use_gpu, value_mode=value_mode)
         discrete_path = _resolve_model_path(sl_model or "transformer-supervised-model-AdamW.bin")
         discrete_network = load_discrete_network(discrete_path, use_gpu=use_gpu)
 
@@ -348,10 +347,10 @@ def _generate_chunk(
         if not transformer_target_shot_tuple:
             raise ValueError("transformer_target_shot must be specified when use_transformer is True")
         transformer_model_path = _resolve_model_path(transformer_model)
-        transformer_network = load_transformer_network(transformer_model_path, use_gpu=use_gpu, k_g=k_g, value_mode=value_mode)
+        transformer_network = load_transformer_network(transformer_model_path, use_gpu=use_gpu, value_mode=value_mode)
 
     if position_models is not None:
-        transformer_network = load_position_networks(position_models, use_gpu, k_g, value_mode)
+        transformer_network = load_position_networks(position_models, use_gpu, value_mode)
         transformer_target_end_tuple = tuple(range(10))
         transformer_target_shot_tuple = tuple(range(16))
         use_transformer = bool(transformer_network)
@@ -433,13 +432,14 @@ def _generate_chunk(
                 scorediff_for_shot_team = expanded_score_diff if shot_team == 0 else -expanded_score_diff
                 print(f"shot: {shot}, expanded_score_diff: {scorediff_for_shot_team}")
 
-                # 探索前枝刈りで、絶対に勝てない局面を排除する。
-                max_possible_end_score = _count_team_stones_on_sheet(stones, shot_team) + 1
-                if max_possible_end_score + scorediff_for_shot_team < 0:
-                    print(f"Skip at shot {shot} due to unWinnable position: "
-                          f"max_possible_end_score={max_possible_end_score}, "
-                          f"scorediff_for_shot_team={scorediff_for_shot_team}")
-                    continue
+                if value_mode == "score" or (value_mode == "win" and end == 9):
+                    # 探索前枝刈りで、絶対に勝てない局面を排除する。
+                    max_possible_end_score = _count_team_stones_on_sheet(stones, shot_team) + (8 - shot // 2 if value_mode == "win" else 1)
+                    if max_possible_end_score + scorediff_for_shot_team < 0:
+                        print(f"Skip at shot {shot} due to unWinnable position: "
+                              f"max_possible_end_score={max_possible_end_score}, "
+                              f"scorediff_for_shot_team={scorediff_for_shot_team}")
+                        continue
 
                 root = set_root_state(
                     network=discrete_network,
@@ -597,7 +597,6 @@ def _generate_chunk(
 
 @click.command()
 @click.option("--value-mode", type=click.Choice(["score", "win"]), default="score")
-@click.option("--k-g", type=int, default=2)
 @click.option("--program-dir", type=click.Path(path_type=Path), default=None)
 @click.option("--base-model-dir", type=click.Path(path_type=Path), default=None)
 
@@ -698,19 +697,18 @@ def main(
     num_workers: int,
     simulation_seed: int,
     value_mode: str,
-    k_g: int,
     program_dir: Optional[Path],
     base_model_dir: Optional[Path],
 ) -> None:
     from transformer_continuous.shot_pipeline import generation_options
-    program_dir = program_dir or ROOT_DIR / "continuous" / value_mode / run_name
+    program_dir = program_dir or ROOT_DIR
     config = dict(
-        program_dir=program_dir, log_path=log_path,
+        program_dir=program_dir, log_path=log_path, run_name=run_name,
         base_model=ROOT_DIR / "model" / "transformer-supervised-model-AdamW.bin",
         base_model_dir=base_model_dir,
         chunk_start=chunk_start, chunk_end=chunk_end, num_workers=num_workers,
         simulation_seed=simulation_seed, inference_batch_size=inference_batch_size,
-        value_mode=value_mode, k_g=k_g,
+        value_mode=value_mode,
     )
     options = generation_options(config, target_end, target_shot)
     options["use_gpu"] = use_gpu

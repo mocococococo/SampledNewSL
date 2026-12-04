@@ -109,10 +109,10 @@ def get_data_root(
 
     return (
         root
-        / "continuous"
-        / value_mode
-        / run_name
         / "data"
+        / "distribute"
+        / run_name
+        / value_mode
     )
 
 
@@ -125,10 +125,10 @@ def get_model_root(
 
     return (
         root
-        / "continuous"
-        / value_mode
-        / run_name
         / "model"
+        / "distribute"
+        / run_name
+        / value_mode
     )
 
 
@@ -141,10 +141,10 @@ def get_record_root(
 
     return (
         root
-        / "continuous"
-        / value_mode
-        / run_name
         / "record"
+        / "distribute"
+        / run_name
+        / value_mode
     )
 
 

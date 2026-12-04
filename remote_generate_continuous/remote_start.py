@@ -74,7 +74,6 @@ def main():
     )
 
     parser.add_argument("--value-mode", choices=("score", "win"), default="score")
-    parser.add_argument("--k-g", type=int, default=2)
 
     args = parser.parse_args()
 
@@ -112,8 +111,6 @@ def main():
         str(args.run_name),
         "--value-mode",
         args.value_mode,
-        "--k-g",
-        str(args.k_g),
     ]
 
     if node.get("base_model_dir") is not None:

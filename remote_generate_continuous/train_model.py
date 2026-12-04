@@ -62,7 +62,6 @@ def main():
     )
 
     parser.add_argument("--value-mode", choices=("score", "win"), default="score")
-    parser.add_argument("--k-g", type=int, default=2)
 
     args = parser.parse_args()
 
@@ -109,6 +108,7 @@ def main():
             args.run_name,
             value_mode=args.value_mode,
         )
+        / f"end_{args.end}"
         / f"{model_name}.bin"
     )
 
@@ -139,7 +139,6 @@ def main():
             / f"end_{args.end}"
         ),
         value_mode=args.value_mode,
-        k_g=args.k_g,
     )
 
 
