@@ -198,13 +198,13 @@ def remote_model_path(
     relative_path = (
         path
         .relative_to(
-            ROOT
+            ROOT / "model"
         )
         .as_posix()
     )
 
     return (
-        f"{root}/"
+        f"{root}/model/"
         f"{relative_path}"
     )
 

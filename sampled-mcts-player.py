@@ -10,6 +10,7 @@ from common.translate_state import convert_scores_to_dict, convert_stones_to_lis
     scores_to_scorediff_for_team0, convert_team_stoi
 
 from sampled_mcts.search import set_root_state, mcts_search
+from sampled_mcts.params import DEFAULT_K_SAMPLE
 
 
 
@@ -53,7 +54,7 @@ def resolve_stats_log_path(stats_log_path):
 @click.command()
 @click.option('--model-dir', type=click.Path(path_type=Path), default=None, help='Continuous model directory')
 @click.option('--value-mode', type=click.Choice(['score', 'win']), default='score')
-@click.option('--k-sample', type=int, default=256)
+@click.option('--k-sample', type=int, default=DEFAULT_K_SAMPLE)
 @click.option('--host', type=str, default="localhost", help='Host name (default: localhost)')
 @click.option('--port', type=int, default=10000, help='Port number (default: 10000)')
 @click.option('--sl_model', type=str, default="transformer-supervised-model-AdamW.bin", help='教師あり学習モデル名 (default: transformer-supervised-model-AdamW.bin)')

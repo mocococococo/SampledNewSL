@@ -712,6 +712,80 @@ def main(
     )
     options = generation_options(config, target_end, target_shot)
     options["use_gpu"] = use_gpu
+
+    base_model = options["model"]
+    if not base_model.is_file():
+        raise FileNotFoundError(
+            f"Base model not found: "
+            f"{base_model}"
+        )
+
+    transformer_model = options["transformer_model"]
+    if transformer_model is not None:
+        if not transformer_model.is_file():
+            raise FileNotFoundError(
+                "Required teacher model "
+                "not found: "
+                f"{transformer_model}"
+            )
+
+    print(
+        "================================"
+    )
+
+    print(
+        f"TARGET: "
+        f"end={target_end}, "
+        f"shot={target_shot}"
+    )
+
+    print(
+        f"SEARCH MODE: "
+        "shot"
+    )
+
+    print(
+        f"RUN NAME: "
+        f"{run_name}"
+    )
+
+    print(
+        f"USE GPU: "
+        f"{use_gpu}"
+    )
+
+    print(
+        f"INFERENCE BATCH SIZE: "
+        f"{inference_batch_size}"
+    )
+
+    print(
+        f"LOG PATH: "
+        f"{log_path}"
+    )
+
+    print(
+        f"BASE MODEL: "
+        f"{base_model}"
+    )
+
+    if transformer_model is None:
+
+        print(
+            "TRANSFORMER TEACHER: none"
+        )
+
+    else:
+
+        print(
+            f"TRANSFORMER TEACHER: "
+            f"{transformer_model}"
+        )
+
+    print(
+        "================================"
+    )
+
     generate_data(**options)
 
 
