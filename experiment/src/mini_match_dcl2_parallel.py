@@ -32,10 +32,12 @@ if (_repo_dir / "experiment" / "src" / "mini_match.py").is_file():
 
 from experiment.src import mini_match_parallel as parallel
 from mcts import simulate as sim
+from remote_generate_continuous.remote_config import get_model_root as get_continuous_model_root
 
 
 mm = parallel.mm
 NEWSL_DIR = mm.NEWSL_DIR
+TRANSFORMER_RUN_NAME = "jiritsu-vs-silicon-wintable-fixed"
 _WORKER = parallel._WORKER
 DCL2_FORMAT_VERSION = 1
 
@@ -413,7 +415,6 @@ def main(
     use_gpu: bool = True,
     max_simulations: int = 1000,
     cnn_model: str | Path = "js20000CP-32-9-LeaRate1000-vx32-vy25-batchsize1024.bin",
-    transformer_models_by_shot: dict[int | tuple[int, int], str | Path] | None = None,
     kura_policy_models_by_shot: dict[int, str | Path] | None = None,
     kura_value_models_by_shot: dict[int, str | Path] | None = None,
     shuffle_seed: int | None = 12345,
@@ -447,9 +448,27 @@ def main(
     kinds = (player_a_kind.strip().lower(), player_b_kind.strip().lower())
     if any(kind not in {"kura", "cnn", "transformer", "transformer_continuous"} for kind in kinds):
         raise ValueError("player_a_kind / player_b_kind は Kura、cnn、Transformer、transformer_continuous のいずれかです。")
+    if (
+        "transformer_continuous" in kinds
+        and continuous_models_by_shot is None
+        and run_name is not None
+    ):
+        model_root = get_continuous_model_root(_repo_dir, run_name, continuous_value_mode)
+        continuous_models_by_shot = {
+            (end, shot): (
+                model_root
+                / f"end_{end}"
+                / f"shot-end{end}-shot{shot}.bin"
+            )
+            for end in range(target_end, final_end + 1)
+            for shot in range(
+                target_shot if end == target_end else 0,
+                16,
+            )
+        }
     models = parallel._prepare_models(
-        kinds, target_end, target_shot, final_end, run_name, cnn_model,
-        transformer_models_by_shot, kura_policy_models_by_shot, kura_value_models_by_shot,
+        kinds, target_end, target_shot, final_end, TRANSFORMER_RUN_NAME, cnn_model,
+        None, kura_policy_models_by_shot, kura_value_models_by_shot,
         continuous_models_by_shot=continuous_models_by_shot,
     )
     log_path = Path(log_path).resolve()
@@ -482,7 +501,7 @@ def main(
         "requested_num_workers": num_workers, "num_workers": actual_workers,
         "shuffle_seed": shuffle_seed, "simulation_seed": simulation_seed,
         "torch_threads_per_worker": torch_threads_per_worker,
-        "transformer_run_name": run_name, "cnn_model": str(models["cnn_model"]),
+        "transformer_run_name": TRANSFORMER_RUN_NAME, "cnn_model": str(models["cnn_model"]),
         "transformer_models_by_shot": {
             int(shot): str(path) for (end, shot), path in transformers.items() if end == target_end
         },
@@ -575,12 +594,6 @@ if __name__ == "__main__":
         player_a_search_method="shot",
         player_b_search_method="shot",
         run_name="jiritsu-vs-silicon-wintable-fixed",
-        continuous_models_by_shot={
-            (9, 15): (
-                _repo_dir / "model" / "distribute" / "jiritsu-vs-silicon-wintable-fixed"
-                / "win" / "end_9" / "shot-end9-shot15.bin"
-            ),
-        },
         continuous_value_mode="win",
         continuous_k_sample=mm.DEFAULT_CONTINUOUS_K_SAMPLE,
         target_end=9,
