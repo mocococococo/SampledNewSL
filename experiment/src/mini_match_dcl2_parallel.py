@@ -429,6 +429,7 @@ def main(
     continuous_models_by_shot: dict[int | tuple[int, int], str | Path] | None = None,
     continuous_value_mode: str = "score",
     continuous_k_sample: int = mm.DEFAULT_CONTINUOUS_K_SAMPLE,
+    continuous_k_g: int | None = None,
 ) -> Path:
     """局面を並列評価する。各ワーカーは1試合ずつ dcl2 を保存する。"""
     started = time.perf_counter()
@@ -486,6 +487,7 @@ def main(
         simulation_seed=simulation_seed, torch_threads_per_worker=torch_threads_per_worker,
         log_path=str(log_path), width=width,
         continuous_value_mode=continuous_value_mode, continuous_k_sample=continuous_k_sample,
+        continuous_k_g=continuous_k_g,
     )
     transformers = models["transformer_models_by_shot"]
     metadata = {
@@ -596,6 +598,7 @@ if __name__ == "__main__":
         run_name="jiritsu-vs-silicon-wintable-fixed",
         continuous_value_mode="win",
         continuous_k_sample=mm.DEFAULT_CONTINUOUS_K_SAMPLE,
+        continuous_k_g=2,
         target_end=8,
         target_shot=15,
         final_end=9,

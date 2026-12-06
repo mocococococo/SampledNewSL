@@ -167,6 +167,7 @@ def _init_worker(config, models, metadata):
                 search_time_limit=config["search_time_limit"],
                 continuous_value_mode=config.get("continuous_value_mode", "score"),
                 continuous_k_sample=config.get("continuous_k_sample", mm.DEFAULT_CONTINUOUS_K_SAMPLE),
+                continuous_k_g=config.get("continuous_k_g"),
             )
             player_a = mm.build_player(
                 config["player_a_kind"],

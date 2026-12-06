@@ -791,6 +791,7 @@ class NewSLContinuousTransformerPlayer(MiniMatchPlayer):
         search_method: str = "shot",
         value_mode: str = "score",
         k_sample: int = DEFAULT_CONTINUOUS_K_SAMPLE,
+        k_g: int | None = None,
     ) -> None:
         from transformer_continuous.network import TransformerNetwork
         from transformer_continuous.params import DEFAULT_TRANSFORMER_CONFIG
@@ -825,7 +826,8 @@ class NewSLContinuousTransformerPlayer(MiniMatchPlayer):
         self.networks_by_end_shot = {}
         for key, model_path in self.model_paths_by_end_shot.items():
             network = TransformerNetwork(
-                k_g=DEFAULT_TRANSFORMER_CONFIG.k_g, value_mode=self.value_mode,
+                k_g=DEFAULT_TRANSFORMER_CONFIG.k_g if k_g is None else k_g,
+                value_mode=self.value_mode,
             )
             state_dict = torch.load(model_path, map_location=device)
             network.load_state_dict(state_dict)
@@ -901,6 +903,7 @@ def build_player(
     continuous_models_by_shot: dict[int | tuple[int, int], str | Path] | None = None,
     continuous_value_mode: str = "score",
     continuous_k_sample: int = DEFAULT_CONTINUOUS_K_SAMPLE,
+    continuous_k_g: int | None = None,
 ) -> MiniMatchPlayer:
     normalized = kind.strip().lower()
     if normalized == "kura":
@@ -936,6 +939,7 @@ def build_player(
             search_method=search_method,
             value_mode=continuous_value_mode,
             k_sample=continuous_k_sample,
+            k_g=continuous_k_g,
         )
     raise ValueError(f"Unknown player kind: {kind}")
 
