@@ -589,18 +589,18 @@ if __name__ == "__main__":
     result_dir = main(
         log_path=NEWSL_DIR / "LearnLog" / "all",
         save_path=_repo_dir / "experiment" / "data",
-        player_a_kind="Transformer",
-        player_b_kind="Transformer_continuous",
+        player_a_kind="Transformer_continuous",
+        player_b_kind="Transformer",
         player_a_search_method="shot",
         player_b_search_method="shot",
         run_name="jiritsu-vs-silicon-wintable-fixed",
         continuous_value_mode="win",
         continuous_k_sample=mm.DEFAULT_CONTINUOUS_K_SAMPLE,
-        target_end=9,
+        target_end=8,
         target_shot=15,
         final_end=9,
         data_size=1000,
-        num_workers=2,
+        num_workers=4,
         use_gpu=True,
         max_simulations=1022,
         search_time_limit=None,
@@ -608,12 +608,12 @@ if __name__ == "__main__":
         simulation_seed=12345,
         torch_threads_per_worker=1,
         # resume_dir=NEWSL_DIR \
-	# / "experiment" \
-	# / "data" \
-	# / "mini_match_dcl2_parallel" \
-	# / "jiritsu-vs-silicon-wintable-fixed" \
-	# / "transformer-shot_vs_cnn-shot" \
-	# / "end0-shot0_to_end9" \
-	# / "20261111_050727_324625_workers4",
+        # / "experiment" \
+        # / "data" \
+        # / "mini_match_dcl2_parallel" \
+        # / "jiritsu-vs-silicon-wintable-fixed" \
+        # / "transformer-shot_vs_cnn-shot" \
+        # / "end0-shot0_to_end9" \
+        # / "20261111_050727_324625_workers4",
     )
     print(f"評価完了。保存先: {result_dir}", flush=True)

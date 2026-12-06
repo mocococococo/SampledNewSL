@@ -462,7 +462,7 @@ def main():
     parser.add_argument(
         "--start-shot",
         type=int,
-        default=0,
+        default=15,
     )
 
     parser.add_argument(
@@ -491,7 +491,7 @@ def main():
     
     parser.add_argument(
         "--run-name",
-        default="jiritsu-vs-silicon-wintable-fixed",
+        default="jiritsu-vs-silicon",
         help="Output run name (default: log_path directory name)",
     )
 
