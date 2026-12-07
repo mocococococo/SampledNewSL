@@ -494,11 +494,11 @@ def _generate_chunk(
                     win_value_target = build_win_value_target_from_shot_stats(
                         root_candidate_stats,
                         best_action_id,
-                        min_visit=policy_min_visit,
-                        delta_q=policy_delta_q,
-                        alpha_visit=policy_alpha_visit,
-                        beta_q=policy_beta_q,
-                        lambda_best=policy_lambda_best,
+                        min_visit=value_min_visit,
+                        delta_q=value_delta_q,
+                        alpha_visit=value_alpha_visit,
+                        beta_q=value_beta_q,
+                        lambda_best=value_lambda_best,
                     )
                     value_distribution = np.asarray([win_value_target], dtype=np.float32)
 
