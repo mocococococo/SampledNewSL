@@ -34,7 +34,7 @@ class TransformerNetworkConfig:
     # 入出力特徴量
     stone_feat_dim: int = STONE_FEAT_DIM
     game_feat_dim: int = GAME_FEAT_DIM
-    k_g: int = 3
+    k_g: int = 10
     value_mode: Literal["score", "win"] = "score"
     max_stones: int = MAX_STONES
 
