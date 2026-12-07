@@ -495,7 +495,7 @@ def main():
         help="Output run name (default: log_path directory name)",
     )
 
-    parser.add_argument("--value-mode", choices=("score", "win"), default="win")
+    parser.add_argument("--value-mode", choices=("score", "win"), default="score")
 
     args = parser.parse_args()
     

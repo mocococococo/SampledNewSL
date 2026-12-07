@@ -599,7 +599,7 @@ if __name__ == "__main__":
         continuous_value_mode="win",
         continuous_k_sample=mm.DEFAULT_CONTINUOUS_K_SAMPLE,
         continuous_k_g=2,
-        target_end=8,
+        target_end=9,
         target_shot=15,
         final_end=9,
         data_size=1000,
