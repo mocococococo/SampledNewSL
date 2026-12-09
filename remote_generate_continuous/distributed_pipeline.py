@@ -462,7 +462,7 @@ def main():
     parser.add_argument(
         "--start-shot",
         type=int,
-        default=14,
+        default=15,
     )
 
     parser.add_argument(
@@ -491,11 +491,11 @@ def main():
     
     parser.add_argument(
         "--run-name",
-        default="jiritsu-vs-silicon-k_g=10-win",
+        default="jiritsu-vs-silicon-k_g=10-score",
         help="Output run name (default: log_path directory name)",
     )
 
-    parser.add_argument("--value-mode", choices=("score", "win"), default="win")
+    parser.add_argument("--value-mode", choices=("score", "win"), default="score")
 
     args = parser.parse_args()
     
