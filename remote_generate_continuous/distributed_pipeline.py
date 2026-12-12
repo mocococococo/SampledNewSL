@@ -491,7 +491,7 @@ def main():
     
     parser.add_argument(
         "--run-name",
-        default="jiritsu-vs-silicon-k_g=5-score",
+        default="jiritsu-vs-silicon-k_g=5-win",
         help="Output run name (default: log_path directory name)",
     )
 
